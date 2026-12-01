@@ -146,12 +146,34 @@ traffic.events.onHitPlayer = sp => { audio.crash(sp, 0); rig.shake(0.3); game.hu
 traffic.events.onHonk = v => audio.horn(distToPlayer(v));
 traffic.events.onDeploy = v => police.deploy(v);
 
+// who can see a spot: police within 60 m, civilians within 25 m
+function witnesses(pos) {
+  let cop = false, civ = 0;
+  for (const p of peds.list) {
+    if (!p.alive) continue;
+    const d = Math.hypot(p.pos.x - pos.x, p.pos.z - pos.z);
+    if ((p.kind === 'cop' || p.kind === 'swat') && d < 60) cop = true;
+    else if (p.kind === 'civ' && d < 25) civ++;
+  }
+  for (const c of traffic.list) if (c.siren && c.active && Math.hypot(c.pos.x - pos.x, c.pos.z - pos.z) < 60) cop = true;
+  return { cop, civ };
+}
+
 function enterVehicle(v) {
   if (v.driver === 'ai' || (v.ai && v.ai.mode === 'chase')) {
     const lx = Math.cos(v.h), lz = -Math.sin(v.h), o = v.spec.wid / 2 + 0.8;
     peds.spawnFleeing(v.pos.x + lx * o, v.pos.z + lz * o, player.pos.x, player.pos.z);
-    police.crime(15, v.pos);
+    // carjacking only gets reported if someone sees it: certain with a cop nearby, otherwise a coin flip per witness
+    const w = witnesses(v.pos);
+    if (w.cop || (w.civ > 0 && Math.random() < Math.min(0.85, 0.35 + w.civ * 0.15))) police.crime(15, v.pos);
+    else ui.toast('Nobody reported it', 1.5);
   } else if (v.siren) police.crime(30, v.pos);
+  else if (v.parked && !v.persistent && Math.random() < 0.3) { // car alarm
+    audio.horn(0); setTimeout(() => audio.horn(0), 350);
+    ui.toast('Car alarm!', 1.5);
+    const w = witnesses(v.pos);
+    if (w.cop || w.civ > 1) police.crime(8, v.pos);
+  }
   v.driver = 'player'; v.ai = null; v.parked = false; v.persistent = true;
   player.vehicle = v;
   rig.idleLook = 10;

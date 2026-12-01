@@ -299,9 +299,20 @@ export class Peds {
       return [0, 0, 0];
     }
     const lo = p.kind === 'soldier' ? 10 : 6, hi = p.kind === 'soldier' ? 28 : 18;
-    let mv = [0, 0, 0];
-    if (d > hi || !p.los) mv = [dx / d, dz / d, 4.4];
-    else if (d < lo) mv = [-dx / d, -dz / d, 2.5];
+    if (p.strafe === undefined) p.strafe = Math.random() < 0.5 ? -1 : 1;
+    const ux = dx / d, uz = dz / d, sx = -uz * p.strafe, sz = ux * p.strafe; // sideways relative to the player
+    let mx = 0, mz = 0, msp = 0;
+    if (!p.los) { mx = ux * 0.7 + sx * 0.7; mz = uz * 0.7 + sz * 0.7; msp = 4.4; }          // flank around cover
+    else if (d > hi) { mx = ux; mz = uz; msp = 4.4; }
+    else if (d < lo) { mx = -ux; mz = -uz; msp = 2.5; }
+    else { mx = sx; mz = sz; msp = 1.8; if (Math.random() < dt * 0.4) p.strafe *= -1; }  // strafe while shooting
+    if (p.kind !== 'gang' && p.kind !== 'own') for (const o of this.list) { // law: keep 3 m apart
+      if (o === p || !o.alive || o.kind !== p.kind) continue;
+      const ox = p.pos.x - o.pos.x, oz = p.pos.z - o.pos.z, od = Math.hypot(ox, oz);
+      if (od < 3 && od > 0.01) { mx += ox / od * 0.8; mz += oz / od * 0.8; msp = Math.max(msp, 2); }
+    }
+    const ml = Math.hypot(mx, mz);
+    const mv = ml > 0.01 ? [mx / ml, mz / ml, msp] : [0, 0, 0];
     if ((p.shootT -= dt) <= 0 && p.los && d < (w.range || 60)) {
       G.combat.npcShoot(p, w, ACC[p.kind] || 0.4);
       if (w.auto) { if (p.burst > 0) { p.burst--; p.shootT = 1 / w.rate; } else { p.burst = 2; p.shootT = 1 + Math.random(); } }

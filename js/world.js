@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { rng, hash2, clamp } from './utils.js';
 import { BLOCK, CHUNK, CHUNK_RANGE, LAND, ROAD_END_Z, district, roadHalf, drawCity, inAirportCore, isSignalized, lightState } from './citymap.js';
+import { STOREFRONTS } from './data.js';
 
 const LIGHT_COL = { g: 0x22ff66, y: 0xffcc00, r: 0xff2a2a };
 
@@ -51,7 +52,14 @@ function genData(cx, cz) {
   const r = rng(hash2(cx, cz, 9001));
   const pick = a => a[(r() * a.length) | 0];
   const boxes = [], trees = [];
-  const addBox = (x, z, w, d, h, c, plain = false) => boxes.push({ x, z, w, d, h, c, plain });
+  const addBox = (x, z, w, d, h, c, plain = false) => {
+    boxes.push({ x, z, w, d, h, c, plain });
+    if (plain || h < 45) return;
+    // towers: stepped upper section, and an antenna on the tallest
+    const k = 0.6 + r() * 0.15, h2 = h * (1.15 + r() * 0.2);
+    boxes.push({ x, z, w: w * k, d: d * k, h: h2, c, plain: false });
+    if (h2 > 110) boxes.push({ x, z, w: 0.6, d: 0.6, h: h2 + 14, c: 0x555b62, plain: true });
+  };
   const addTree = (x, z, s, type) => trees.push({ x, z, s, type, c: pick(PAL.greens) });
 
   for (let bx = 0; bx < 2; bx++) for (let bz = 0; bz < 2; bz++) {
@@ -120,6 +128,19 @@ function genData(cx, cz) {
     }
   }
 
+  // shop / casino / club buildings: clear whatever random buildings and trees stand on the lot, then place them
+  const X0c = cx * 2 * BLOCK, Z0c = cz * 2 * BLOCK;
+  for (const s of STOREFRONTS) {
+    if (s.x < X0c || s.x >= X0c + 2 * BLOCK || s.z < Z0c || s.z >= Z0c + 2 * BLOCK) continue;
+    const hx = s.sx / 2 + 2, hz = s.sz / 2 + 2;
+    for (let i = boxes.length - 1; i >= 0; i--) {
+      const b = boxes[i];
+      if (Math.abs(b.x - s.x) < hx + b.w / 2 && Math.abs(b.z - s.z) < hz + b.d / 2) boxes.splice(i, 1);
+    }
+    for (let i = trees.length - 1; i >= 0; i--) if (Math.abs(trees[i].x - s.x) < hx + 1 && Math.abs(trees[i].z - s.z) < hz + 1) trees.splice(i, 1);
+    addBox(s.x, s.z, s.sx, s.sz, s.h, s.c, true);
+  }
+
   // traffic light poles on the corners of signalized intersections (2 per axis)
   const signals = [];
   for (let bx = 0; bx < 2; bx++) for (let bz = 0; bz < 2; bz++) {
@@ -146,6 +167,28 @@ export class World {
     this.maxAniso = Math.min(4, renderer.capabilities.getMaxAnisotropy());
     const { wall, emis } = makeWindowTextures();
     this.boxMat = new THREE.MeshLambertMaterial({ map: wall, emissive: 0xffffff, emissiveMap: emis, emissiveIntensity: 0 });
+    // Windows in world units (one window column 3.5 m, one floor 3.5 m) instead of stretched per box,
+    // a different lit-window pattern per building, darker roofs and a little ground-level shading.
+    wall.wrapS = wall.wrapT = emis.wrapS = emis.wrapT = THREE.RepeatWrapping;
+    wall.anisotropy = emis.anisotropy = this.maxAniso;
+    this.boxMat.onBeforeCompile = sh => {
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying float vRoof;\nvarying float vWY;')
+        .replace('#include <uv_vertex>', `#include <uv_vertex>
+          #ifdef USE_INSTANCING
+          vec4 bwp = modelMatrix * instanceMatrix * vec4(position, 1.0);
+          vec3 bip = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+          float bh1 = fract(sin(dot(bip.xz, vec2(12.9898, 78.233))) * 43758.5453), bh2 = fract(bh1 * 91.7);
+          vec2 wuv = vec2((abs(normal.x) > 0.5 ? bwp.z : bwp.x) / 14.0 + floor(bh1 * 4.0) / 4.0, bwp.y / 56.0 + floor(bh2 * 16.0) / 16.0);
+          vRoof = step(0.5, abs(normal.y));
+          if (vRoof > 0.5) wuv = vec2(0.02, 0.99);
+          vWY = bwp.y;
+          vMapUv = wuv; vEmissiveMapUv = wuv;
+          #endif`);
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying float vRoof;\nvarying float vWY;')
+        .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= mix(0.72 + 0.28 * smoothstep(0.0, 7.0, vWY), 0.55, vRoof);');
+    };
     this.plainMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
     this.trunkMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
     this.crownMat = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true });

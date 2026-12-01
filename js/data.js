@@ -46,10 +46,26 @@ export const PLACES = [
   { id: 'outfits2', type: 'outfits', name: 'Seabreeze Boutique', ...spot(1, 6, 1) },
   { id: 'dealer', type: 'dealer', name: 'Sunline Motors', ...spot(6, 1, 1), lot: spot(6, 1, 1, true) },
 ];
+// A dedicated building for each place, its front on the lot edge facing the street the marker is on.
+// [width along the street, depth, height, facade colour]
+const SF_SIZE = {
+  casino: [34, 26, 22, 0xd4b45a], club: [20, 16, 10, 0x2b1d3d], gunshop: [12, 12, 7, 0x5e5247], outfits: [14, 12, 8, 0xf0dbe6],
+  spray: [16, 14, 6, 0x9fb2c2], safehouse: [12, 12, 9, 0xe8dcc4], garage: [16, 14, 6, 0x8c98a3], hangar: [24, 20, 12, 0xa8b0b8],
+  supplier: [24, 18, 9, 0x8a7b6a], buyer: [12, 12, 6, 0xc9c2a8], stash: [12, 12, 6, 0x7c6f62], food: [10, 9, 5, 0xf5d9a8],
+  pharmacy: [12, 12, 6, 0xe9f5ec], dealer: [24, 16, 7, 0xdfe7ef],
+};
+export const STOREFRONTS = PLACES.map(p => {
+  const kx = Math.round(p.x / BLOCK), side = Math.sign(p.x - kx * BLOCK) || 1;
+  const [w, d, h, c] = SF_SIZE[p.type] || [12, 12, 7, 0xcccccc];
+  const front = kx * BLOCK + side * (roadHalf(kx) + 3);
+  return { id: p.id, place: p, side, front, x: front + side * d / 2, z: p.z, sx: d, sz: w, h: p.id === 'safe2' ? 26 : h, c };
+});
+
 // vehicles sold at the car dealer (delivered to the parking lane outside)
 export const DEALER_STOCK = [
-  { type: 'moto', price: 4500 }, { type: 'sedan', price: 9000 }, { type: 'van', price: 11000 },
-  { type: 'truck', price: 16000 }, { type: 'sports', price: 32000 },
+  { type: 'moto', price: 4500 }, { type: 'hatch', price: 6500 }, { type: 'sedan', price: 9000 }, { type: 'van', price: 11000 },
+  { type: 'pickup', price: 13000 }, { type: 'suv', price: 18000 }, { type: 'truck', price: 16000 }, { type: 'muscle', price: 26000 },
+  { type: 'sports', price: 32000 }, { type: 'limo', price: 45000 }, { type: 'bus', price: 38000 },
 ];
 export const HOSPITAL = { x: -148.5, z: -120 };
 export const POLICE_STATION = spot(1, -1, 1);
@@ -74,7 +90,7 @@ export const GOODS = {
   barrel:  { name: 'Old Barrel Rum', base: 300 },
   watches: { name: 'Gold Ticks',    base: 800 },
 };
-export const CARGO_CAP = { foot: 1, moto: 2, sports: 3, sedan: 4, van: 10, truck: 20, police: 0, swat: 0, army: 0, plane: 8, heli: 4, boat: 6 };
+export const CARGO_CAP = { foot: 1, moto: 2, sports: 3, sedan: 4, van: 10, truck: 20, hatch: 3, suv: 6, pickup: 8, muscle: 3, taxi: 4, limo: 5, bus: 14, police: 0, swat: 0, army: 0, plane: 8, heli: 4, boat: 6 };
 
 // Stunt ramps on straight road segments: h = heading of travel up the ramp, L length, W width, H height.
 export const RAMPS = [

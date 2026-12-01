@@ -15,9 +15,10 @@ const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const COAST = { throttle: 0, steer: 0, brake: false, handbrake: false };
 const BRAKE = { throttle: 0, steer: 0, brake: true, handbrake: false };
 const MIX = {
-  downtown: { sedan: 5, sports: 2, van: 2, truck: 0.5 }, suburbs: { sedan: 5, van: 2, sports: 1, truck: 0.5 },
-  docks: { truck: 4, van: 3, sedan: 2 }, beach: { sports: 3, sedan: 3, van: 1 },
-  airport: { van: 3, sedan: 2, truck: 2 }, desert: { truck: 2, sedan: 2, sports: 1, van: 1 },
+  downtown: { sedan: 4, hatch: 2, taxi: 2.5, suv: 1.5, sports: 1.5, muscle: 0.6, van: 1.5, bus: 0.5, limo: 0.4, truck: 0.4 },
+  suburbs: { sedan: 4, hatch: 2.5, suv: 2.5, pickup: 1.5, van: 1.5, muscle: 0.8, sports: 0.8, truck: 0.4 },
+  docks: { truck: 4, van: 3, pickup: 2, sedan: 1.5, suv: 1 }, beach: { sports: 2.5, muscle: 1.5, sedan: 2, hatch: 1.5, suv: 1.5, taxi: 1, van: 0.8 },
+  airport: { van: 3, taxi: 2.5, sedan: 2, truck: 2, bus: 0.8, limo: 0.5 }, desert: { pickup: 3, truck: 2, suv: 1.5, sedan: 1, muscle: 1, van: 1 },
 };
 function pickType(d, parked) {
   const m = { ...MIX[d] };
@@ -93,18 +94,41 @@ export class Traffic {
   _chase(v, dt, P) {
     const a = v.ai, c = v.ctrl || (v.ctrl = { throttle: 0, steer: 0, brake: false, handbrake: false });
     if (a.leave) { a.mode = 'traffic-leave'; v.ai = null; v.wantDespawn = true; v.siren = false; return COAST; }
-    const tp = P.vehicle ? P.vehicle.pos : P.pos, dx = tp.x - v.pos.x, dz = tp.z - v.pos.z, d = Math.hypot(dx, dz), sp = v.speed;
+    const PV = P.vehicle, tp = PV ? PV.pos : P.pos, sp = v.speed;
     if (a.revT > 0) { a.revT -= dt; c.throttle = -1; c.steer = a.revSteer; c.brake = false; return c; }
-    const diff = wrap(Math.atan2(dx, dz) - v.h);
+    // 1) intercept: aim where the player will be, not where they are
+    const pvx = PV ? PV.vx : P.vel.x, pvz = PV ? PV.vz : P.vel.z, pSp = Math.hypot(pvx, pvz);
+    const d0 = Math.hypot(tp.x - v.pos.x, tp.z - v.pos.z);
+    const lead = clamp(d0 / Math.max(Math.abs(sp) + 8, 12), 0, 2.5);
+    let gx = tp.x + pvx * lead, gz = tp.z + pvz * lead;
+    // 2) each car keeps its own flank offset to box the player in; 3) up close in a car: ram the rear corner (PIT)
+    if (a.flank === undefined) a.flank = (Math.random() < 0.5 ? -1 : 1) * (3 + Math.random() * 3);
+    if (PV && pSp > 4) {
+      const hx = pvx / pSp, hz = pvz / pSp;
+      if (d0 > 18) { gx += -hz * a.flank; gz += hx * a.flank; }
+      else if (d0 < 12) { gx = tp.x - hx * 1.6 + -hz * Math.sign(a.flank) * 0.9; gz = tp.z - hz * 1.6 + hx * Math.sign(a.flank) * 0.9; }
+    }
+    const dx = gx - v.pos.x, dz = gz - v.pos.z, d = Math.hypot(dx, dz);
+    let diff = wrap(Math.atan2(dx, dz) - v.h);
+    // 4) look ahead for buildings and steer around them
+    if (Math.abs(sp) > 4 && (a.feelT = (a.feelT || 0) - dt) <= 0) {
+      a.feelT = 0.15;
+      const look = clamp(sp * 0.6, 8, 22), W = this.world, ray = ang => W.raycast(v.pos.x, 1, v.pos.z, Math.sin(ang), 0, Math.cos(ang), look);
+      const hd = v.h + clamp(diff, -0.6, 0.6), ahead = ray(hd);
+      a.avoid = 0;
+      if (ahead < look * 0.8 && ahead < d) { const l = ray(hd + 0.6), r = ray(hd - 0.6); a.avoid = l > r ? 0.7 : -0.7; }
+    }
+    if (a.avoid) diff += a.avoid;
     c.steer = clamp(-diff * 2.5, -1, 1);
-    const target = !P.vehicle && d < 18 ? 0 : Math.min(v.spec.max * 0.85, 8 + d * 0.35);
+    const ram = PV && d0 < 12 && pSp > 4;
+    const target = !PV && d < 18 ? 0 : ram ? Math.min(v.spec.max, pSp + 6) : Math.min(v.spec.max * 0.9, 8 + d * 0.35) * (Math.abs(diff) > 0.9 ? 0.55 : 1);
     const e = target - sp;
     c.throttle = e > 0 ? clamp(e * 0.5, 0, 1) : 0;
     c.brake = e < -2 || (Math.abs(diff) > 1.3 && sp > 12);
     c.handbrake = false;
     if (Math.abs(sp) < 1 && c.throttle > 0.4) { a.stuckT = (a.stuckT || 0) + dt; if (a.stuckT > 1.2) { a.revT = 1.1; a.revSteer = -c.steer; a.stuckT = 0; } }
     else a.stuckT = 0;
-    if (!a.deployed && d < 22 && Math.abs(sp) < 2.5 && (!P.vehicle || Math.abs(P.vehicle.speed) < 3)) {
+    if (!a.deployed && d0 < 22 && Math.abs(sp) < 2.5 && (!P.vehicle || Math.abs(P.vehicle.speed) < 3)) {
       a.deployed = true; this.events.onDeploy?.(v);
     }
     if (a.deployed) { v.ai = null; v.parked = true; }

@@ -44,6 +44,9 @@ Progress saves to the browser (localStorage) every 30 s, after purchases and mis
 - **Story** (orange beam on the map, F to start): Fresh Off the Ferry → Collections → Hot Wheels → Dock Rats → First Shipment → Heat Wave → Sky Courier → The Gilded Job → King of Port Verano.
 - **Side activities** (phone → Missions): 3 street races with medals, taxi fares, vigilante levels, armored-truck heist; 6 unique stunt jumps (yellow ramps); 30 golden seashells.
 - **Shops**: 2 gun shops, 2 clothing stores, food stands (heal), pharmacy (first aid, vest, energy drink), Sunline Motors car dealer, respray, garages, hangar.
+- **Vehicles**: sedan, hatchback, SUV, pickup, muscle car, sports car, taxi, limousine, city bus, van, truck, motorbike, plus police/SWAT/army; buy them at Sunline Motors.
+- **Storefronts**: every shop, casino, club and business has its own building with a lit name sign, awning and shop window.
+- **Police**: crimes need a witness; carjacking is reported only sometimes, parked cars may set off an alarm. Pursuit cars intercept, flank and ram (PIT); cops on foot strafe, flank and spread out.
 - **Realism**: filmic tone mapping and gradient sky, blood and bullet-impact effects, bodies fall and bleed, wounded people limp, civilians cower when aimed at, hip fire is less accurate than aiming, damage falls off with range, badly hurt player moves slower.
 - **Skills** (phone → Stats): driving (grip), shooting (accuracy), flying (turn rate), stamina (sprint drain) improve as you play.
 - **Performance**: instanced buildings/trees/markers, one draw call per vehicle and pedestrian, pooled particles/peds/vehicles/projectiles, chunk streaming with view-distance fog, quality presets (Low/Medium/High) for phones.

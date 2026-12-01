@@ -2,7 +2,7 @@
 // contraband trading loop: suppliers → cargo → buyers with fluctuating district prices, stash houses,
 // couriers, police checkpoints and rival ambushes. Also the in-game phone.
 import * as THREE from 'three';
-import { PLACES, MARKER_COLORS, GOODS, CARGO_CAP, WEAPONS, WEAPON_ORDER, OUTFITS, GANGS, DEALER_STOCK } from './data.js';
+import { PLACES, MARKER_COLORS, GOODS, CARGO_CAP, WEAPONS, WEAPON_ORDER, OUTFITS, GANGS, DEALER_STOCK, STOREFRONTS } from './data.js';
 import { el, fmt } from './menus.js';
 import { openCasino } from './casino.js';
 import { PAINTS } from './vehicles.js';
@@ -32,6 +32,47 @@ export class Economy {
     });
     this.markers.frustumCulled = false;
     G.scene.add(this.markers);
+    this._buildSigns();
+  }
+
+  // Lit name signs, awnings and shop windows on each place's building (see STOREFRONTS).
+  _buildSigns() {
+    const scene = this.G.scene, glassMat = new THREE.MeshBasicMaterial({ color: 0x9fd4ff, transparent: true, opacity: 0.55 });
+    const doorMat = new THREE.MeshBasicMaterial({ color: 0x22262b });
+    const signTex = (text, bg, fg) => {
+      const c = document.createElement('canvas'); c.width = 512; c.height = 112;
+      const g = c.getContext('2d');
+      g.fillStyle = bg; g.fillRect(0, 0, 512, 112);
+      g.strokeStyle = fg; g.lineWidth = 6; g.strokeRect(5, 5, 502, 102);
+      g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle';
+      let size = 64; do { g.font = `bold ${size}px system-ui, sans-serif`; size -= 4; } while (g.measureText(text).width > 470 && size > 20);
+      g.fillText(text, 256, 58);
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+    };
+    const hex = n => '#' + n.toString(16).padStart(6, '0');
+    for (const s of STOREFRONTS) {
+      const p = s.place, col = MARKER_COLORS[p.type] ?? 0xffffff, rotY = -s.side * Math.PI / 2;
+      const face = s.front - s.side * 0.08, big = p.type === 'casino' || p.type === 'club';
+      const label = p.type === 'casino' ? 'CASINO' : p.name.toUpperCase();
+      const mat = new THREE.MeshBasicMaterial({ map: signTex(label, big ? '#140a1e' : '#1b1f24', hex(col)), toneMapped: false });
+      const sw = Math.min(s.sz - 1, big ? s.sz * 0.8 : 9), sh = sw * 112 / 512;
+      const sign = new THREE.Mesh(new THREE.PlaneGeometry(sw, sh), mat);
+      sign.position.set(face, Math.min(s.h - sh / 2 - 0.4, big ? s.h * 0.6 : 4.6), s.z); sign.rotation.y = rotY;
+      scene.add(sign);
+      if (big) { // a second, larger sign standing on the roof, visible from far away
+        const roof = new THREE.Mesh(new THREE.PlaneGeometry(sw * 1.1, sh * 1.1), mat);
+        roof.position.set(s.front + s.side * 1, s.h + sh * 0.6, s.z); roof.rotation.y = rotY;
+        scene.add(roof);
+      }
+      // awning over the entrance and a glass shop window with a dark door
+      const aw = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.18, Math.min(s.sz - 1, 8)), new THREE.MeshLambertMaterial({ color: col }));
+      aw.position.set(s.front - s.side * 0.8, 3.1, s.z); aw.rotation.z = s.side * 0.25;
+      const glass = new THREE.Mesh(new THREE.PlaneGeometry(Math.min(s.sz - 2, 7), 2.2), glassMat);
+      glass.position.set(face - s.side * 0.02, 1.6, s.z); glass.rotation.y = rotY;
+      const door = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 2.3), doorMat);
+      door.position.set(face - s.side * 0.04, 1.15, s.z); door.rotation.y = rotY;
+      scene.add(aw, glass, door);
+    }
   }
 
   add(n) { this.money += n; }

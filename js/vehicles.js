@@ -30,6 +30,13 @@ export const SPECS = {
   police: { name: 'Interceptor', len: 4.5, wid: 1.95, max: 46, accel: 12, brake: 24, grip: 8, steer: 2.1, mass: 1.1, camDist: 7.5, camH: 1.7, base: 'sedan', bar: true },
   swat:   { name: 'Bulwark',   len: 5.2, wid: 2.2,  max: 36, accel: 8,  brake: 20, grip: 6.5, steer: 1.7, mass: 1.9,  camDist: 9,   camH: 2.3, base: 'van', bar: true },
   army:   { name: 'Mule 6x6',  len: 7.0, wid: 2.5,  max: 30, accel: 6,  brake: 16, grip: 6,   steer: 1.4, mass: 3,    camDist: 11,  camH: 2.9, base: 'truck', cargo: 0x4b5320 },
+  hatch:  { name: 'Pip',       len: 3.8, wid: 1.75, max: 34, accel: 8.5, brake: 21, grip: 7.2, steer: 2.2, mass: 0.85, camDist: 7,   camH: 1.6 },
+  suv:    { name: 'Ridgeback', len: 4.8, wid: 2.0,  max: 37, accel: 8,  brake: 20, grip: 6.5, steer: 1.8, mass: 1.4,  camDist: 8.2, camH: 2.0 },
+  pickup: { name: 'Dustrunner', len: 5.3, wid: 2.0, max: 35, accel: 8,  brake: 19, grip: 6.2, steer: 1.7, mass: 1.5,  camDist: 8.5, camH: 2.1 },
+  muscle: { name: 'Thunderhoof', len: 4.7, wid: 2.0, max: 49, accel: 13, brake: 22, grip: 6.6, steer: 2.0, mass: 1.15, camDist: 7.6, camH: 1.6 },
+  taxi:   { name: 'Cabbie',    len: 4.4, wid: 1.9,  max: 38, accel: 9,  brake: 22, grip: 7,   steer: 2.0, mass: 1,    camDist: 7.5, camH: 1.7, base: 'sedan', paintFix: 0xf1c40f, roofSign: true },
+  limo:   { name: 'Stretchline', len: 7.2, wid: 2.0, max: 36, accel: 7, brake: 18, grip: 6.5, steer: 1.5, mass: 1.8,  camDist: 10,  camH: 2.0, paintFix: 0x111111 },
+  bus:    { name: 'Metroliner', len: 10, wid: 2.5,  max: 26, accel: 4.5, brake: 14, grip: 5.5, steer: 1.2, mass: 3.2, camDist: 13,  camH: 3.4, paintFix: 0x2e86c1 },
 };
 const LB_R = -2, LB_B = -3;
 export const PAINTS = [0xc0392b, 0x2e86c1, 0xecf0f1, 0x1c1c1c, 0x7f8c8d, 0xf1c40f, 0x27ae60, 0x8e44ad, 0xd35400, 0x16a085, 0x95a5a6, 0x34495e];
@@ -49,6 +56,7 @@ function partsFor(type) {
       const y = s.base === 'van' ? 2.22 : 1.6;
       parts.push(box(0.6, 0.16, 0.3, -0.33, y, -0.2, LB_R), box(0.6, 0.16, 0.3, 0.33, y, -0.2, LB_B));
     }
+    if (s.roofSign) parts.push(box(0.75, 0.24, 0.32, 0, 1.66, -0.2, 0xffe680));
     return parts;
   }
   return basicParts(type, s);
@@ -74,6 +82,21 @@ function basicParts(type, s) {
       box(W + 0.04, 0.18, 0.14, 0, 0.5, L / 2, TR), ...lamps(0.85), ...wheels4(0.4, 0.9)];
     case 'truck': return [box(W * 0.8, 0.35, L, 0, 0.6, 0, TR), box(W, 1.7, 1.9, 0, 1.55, L / 2 - 0.95, P), box(W * 0.9, 0.7, 0.08, 0, 1.95, L / 2 + 0.02, G),
       box(W, 2.4, L - 2.3, 0, 2.0, -1.15, s.cargo || 0xe6e6e6), ...lamps(0.95, 0.4), ...wheels4(0.5, 1.0)];
+    case 'hatch': return [box(W, 0.6, L, 0, 0.62, 0, P), box(W * 0.86, 0.52, L * 0.55, 0, 1.18, -0.25, G), box(W * 0.84, 0.08, L * 0.5, 0, 1.47, -0.25, P),
+      box(W + 0.04, 0.16, 0.14, 0, 0.4, L / 2, TR), box(W + 0.04, 0.16, 0.14, 0, 0.4, -L / 2, TR), ...lamps(0.74, 0.3), ...wheels4(0.32, 0.7)];
+    case 'suv': return [box(W, 0.85, L, 0, 0.88, 0, P), box(W * 0.9, 0.62, L * 0.62, 0, 1.6, -0.3, G), box(W * 0.9, 0.1, L * 0.6, 0, 1.96, -0.3, P),
+      box(0.06, 0.06, L * 0.55, W * 0.4, 2.05, -0.3, TR), box(0.06, 0.06, L * 0.55, -W * 0.4, 2.05, -0.3, TR),
+      box(W + 0.06, 0.22, 0.16, 0, 0.5, L / 2, TR), box(W + 0.06, 0.22, 0.16, 0, 0.5, -L / 2, TR), ...lamps(1.0), ...wheels4(0.45, 0.9)];
+    case 'pickup': return [box(W, 0.8, L, 0, 0.88, 0, P), box(W * 0.9, 0.66, 1.7, 0, 1.6, 0.6, G), box(W * 0.9, 0.1, 1.7, 0, 1.96, 0.6, P),
+      box(0.1, 0.42, 2.3, W / 2 - 0.05, 1.49, -1.35, P), box(0.1, 0.42, 2.3, -W / 2 + 0.05, 1.49, -1.35, P), box(W, 0.42, 0.1, 0, 1.49, -L / 2 + 0.05, P),
+      box(W + 0.06, 0.2, 0.16, 0, 0.5, L / 2, TR), ...lamps(1.0), ...wheels4(0.45, 1.0)];
+    case 'muscle': return [box(W, 0.55, L, 0, 0.6, 0, P), box(0.5, 0.14, 0.9, 0, 0.94, 1.2, TR), box(W * 0.8, 0.42, L * 0.34, 0, 1.08, -0.4, G),
+      box(W * 0.78, 0.06, L * 0.3, 0, 1.31, -0.4, P), box(0.3, 0.02, L, 0.25, 0.885, 0, 0xf5f5f5), box(0.3, 0.02, L, -0.25, 0.885, 0, 0xf5f5f5),
+      box(W + 0.04, 0.16, 0.14, 0, 0.42, L / 2, TR), box(W + 0.04, 0.16, 0.14, 0, 0.42, -L / 2, TR), ...lamps(0.66), ...wheels4(0.38, 0.85)];
+    case 'limo': return [box(W, 0.6, L, 0, 0.64, 0, P), box(W * 0.86, 0.48, L * 0.7, 0, 1.18, -0.3, G), box(W * 0.84, 0.08, L * 0.66, 0, 1.44, -0.3, P),
+      box(W + 0.04, 0.16, 0.14, 0, 0.42, L / 2, 0xbfbfbf), box(W + 0.04, 0.16, 0.14, 0, 0.42, -L / 2, 0xbfbfbf), ...lamps(0.76), ...wheels4(0.36, 1.0)];
+    case 'bus': return [box(W, 2.6, L, 0, 1.65, 0, P), box(W + 0.02, 0.8, L * 0.84, 0, 2.25, -0.4, G), box(W * 0.9, 1.1, 0.08, 0, 2.0, L / 2 + 0.02, G),
+      box(W + 0.02, 0.12, L, 0, 1.4, 0, 0xf5f5f5), box(1.6, 0.3, 0.06, 0, 3.05, L / 2 + 0.03, 0xffb020), ...lamps(0.9, 0.4), ...wheels4(0.55, 1.6)];
     default: return [box(0.3, 0.38, 1.3, 0, 0.72, 0, P), box(0.42, 0.3, 0.6, 0, 0.98, 0.2, P), box(0.32, 0.12, 0.7, 0, 1.0, -0.35, TR),
       box(0.8, 0.06, 0.06, 0, 1.18, 0.62, TR), box(0.2, 0.16, 0.06, 0, 1.02, 0.82, HL), box(0.16, 0.1, 0.06, 0, 0.92, -0.75, TL),
       wheel(0.33, 0.16, 0, 0.75), wheel(0.33, 0.16, 0, -0.75)];
@@ -117,6 +140,7 @@ export class Vehicle {
   reset(x, z, h, color) {
     this.pos.set(x, 0, z); this.h = h; this.vx = this.vz = 0; this.steer = 0;
     this.health = 1000; this.state = 'ok'; this.driver = null; this.ai = null; this.parked = false;
+    if (this.spec.paintFix !== undefined) color = this.spec.paintFix; // taxi yellow, black limo, blue bus
     this.persistent = false; this.wantDespawn = false; this.wreckT = 0; this.color = color;
     this.flat = false; this.siren = false; this.roadblock = false;
     this.y = 0; this.vy = 0; this.air = false; this.gripMul = 1; this.landImpact = 0;
