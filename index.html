@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#05070d">
+<title>Port Verano</title>
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{ "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js", "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/" } }</script>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="loading">
+  <h1>PORT VERANO</h1>
+  <div class="lbar"><i id="loadbar"></i></div>
+  <p data-i18n="loading"></p>
+  <p id="loadErr" style="color:#ff6b6b;max-width:90vw;white-space:pre-wrap"></p>
+</div>
+<script>
+  // Show loading failures (blocked CDN, script errors) instead of a frozen bar.
+  (function () {
+    var show = function (msg) { var p = document.getElementById('loadErr'); if (p && !document.getElementById('loading').classList.contains('hidden')) p.textContent += msg + '\n'; };
+    addEventListener('error', function (e) { show('Error: ' + (e.message || (e.target && (e.target.src || e.target.href)) || 'unknown')); }, true);
+    addEventListener('unhandledrejection', function (e) { show('Error: ' + (e.reason && e.reason.message || e.reason)); });
+    setTimeout(function () { if (!window.__pv) show('The game scripts did not load. Check that the server is running and that unpkg.com (Three.js) is reachable, then reload.'); }, 15000);
+  })();
+</script>
+
+<div id="hud" class="hidden">
+  <div id="topright">
+    <div id="money">$0</div>
+    <div id="stars"><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span></div>
+    <div id="weapon"><span id="wname" data-i18n="fists"></span> <span id="ammo"></span></div>
+    <div id="clock"></div>
+    <div id="vehInfo"></div>
+  </div>
+  <div id="timer"></div>
+  <div id="hint"></div>
+  <div id="objective"></div>
+  <div id="minimapWrap">
+    <canvas id="minimap" width="180" height="180"></canvas>
+    <div class="bars">
+      <div class="bar hp"><i id="hpbar"></i></div>
+      <div class="bar ar"><i id="arbar"></i></div>
+      <div class="bar st"><i id="stbar"></i></div>
+    </div>
+    <div id="districtName"></div>
+  </div>
+  <div id="toast"></div>
+</div>
+
+<div id="touch" class="hidden">
+  <div id="joyZone"><div id="joyBase"><div id="joyKnob"></div></div></div>
+  <div id="lookZone"></div>
+  <button class="tbtn" data-action="jump" data-ctx="1" data-i18n="jump"></button>
+  <button class="tbtn" data-action="sprint" data-ctx="1" data-i18n="sprint"></button>
+  <button class="tbtn" data-action="fire" data-ctx="1" data-i18n="fire"></button>
+  <button class="tbtn" data-action="aim" data-ctx="1" data-i18n="aim"></button>
+  <button class="tbtn" data-action="enter" data-ctx="1" data-i18n="enter"></button>
+  <button class="tbtn" data-action="interact" data-ctx="1" data-i18n="interact"></button>
+  <button class="tbtn" data-action="weapon" data-ctx="1" data-i18n="weapon"></button>
+  <button class="tbtn" data-action="brake" data-ctx="1" data-i18n="brake"></button>
+  <button class="tbtn" data-action="handbrake" data-ctx="1" data-i18n="handbrake"></button>
+  <button class="tbtn" data-action="horn" data-ctx="1" data-i18n="horn"></button>
+  <button class="tbtn" data-action="radio" data-ctx="1">RADIO</button>
+  <button class="tbtn small" data-action="phone">☎</button>
+  <button class="tbtn small" data-action="map" data-i18n="map"></button>
+  <button class="tbtn small" data-action="pause" data-i18n="pause"></button>
+</div>
+
+<div id="startOverlay" class="overlay hidden">
+  <div class="panel center">
+    <h1>PORT VERANO</h1>
+    <p data-i18n="clickHint"></p>
+    <button id="btnStart" class="big"></button>
+  </div>
+</div>
+
+<div id="clickToPlay" class="overlay hidden"><button class="big" data-i18n="clickToPlay"></button></div>
+
+<div id="pauseMenu" class="overlay hidden">
+  <div id="pausePanel" class="panel">
+    <h1 data-i18n="paused"></h1>
+    <button id="btnResume" data-i18n="resume"></button>
+    <button id="btnSettings" data-i18n="settings"></button>
+    <button id="btnControls" data-i18n="controls"></button>
+  </div>
+  <div id="settingsPanel" class="panel hidden">
+    <h1 data-i18n="settings"></h1>
+    <div id="settingsRows"></div>
+    <button id="btnLayout" data-i18n="editLayout"></button>
+    <button id="btnFullscreen" data-i18n="fullscreen"></button>
+    <button class="btnBack" data-i18n="back"></button>
+  </div>
+  <div id="controlsPanel" class="panel hidden">
+    <h1 data-i18n="controls"></h1>
+    <div class="ctrl" data-i18n-html="controlsDesktop"></div>
+    <div class="ctrl" data-i18n-html="controlsTouch"></div>
+    <button class="btnBack" data-i18n="back"></button>
+  </div>
+</div>
+
+<div id="mapScreen" class="overlay hidden">
+  <canvas id="bigmap"></canvas>
+  <div class="maprow"><span data-i18n="mapHelp"></span><button id="mapClose" class="btn" data-i18n="close"></button></div>
+</div>
+
+<div id="layoutBar" class="hidden">
+  <span data-i18n="layoutHint"></span>
+  <button id="layoutReset" class="btn" data-i18n="reset"></button>
+  <button id="layoutDone" class="btn" data-i18n="done"></button>
+</div>
+
+<div id="deathScreen" class="overlay hidden"><h1 class="deathTitle" id="deathTitle"></h1><p id="deathSub"></p></div>
+<div id="crosshair" class="hidden"></div>
+<div id="scope" class="hidden"></div>
+<div id="hurt"></div>
+<div id="fade"></div>
+<div id="panel" class="overlay hidden">
+  <div class="panel shop">
+    <div class="phead"><h2 id="panelTitle"></h2><button id="panelClose" class="btn">✕</button></div>
+    <div id="panelTabs" class="tabs"></div>
+    <div id="panelBody"></div>
+  </div>
+</div>
+<div id="wheel" class="overlay hidden"></div>
+<div id="rotateHint"class="overlay hidden"><p data-i18n="rotate"></p></div>
+<div id="fps" class="hidden"></div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

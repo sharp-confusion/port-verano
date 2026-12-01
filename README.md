@@ -1,0 +1,46 @@
+# Port Verano
+
+Original low-poly open-world crime sandbox for the browser (Three.js r160, plain ES modules, no build step, no asset files). All six milestones are in: city, vehicles, combat/police, economy, aircraft/boats/drones, missions.
+
+## Run
+ES modules need HTTP (not `file://`). From this folder:
+
+```powershell
+pwsh -File serve.ps1 -Port 8080
+```
+Open http://localhost:8080. Any static server works too (`npx serve`, `python -m http.server`).
+For a phone on the same Wi-Fi: `pwsh -File serve.ps1 -Port 8080 -Lan` (admin shell), then open `http://<PC-IP>:8080`.
+Progress saves to the browser (localStorage) every 30 s, after purchases and missions. Clear site data to start over.
+
+## Controls
+| | Desktop | Touch |
+|---|---|---|
+| On foot | WASD move · mouse look · Shift sprint · Space jump · LMB shoot · RMB aim · R reload · Q weapon wheel / mouse wheel cycle · F interact · E enter vehicle | Left joystick · right-side drag · RUN · JUMP · FIRE · AIM · WPN · USE · ENTER |
+| Car / bike | W/S gas, brake/reverse · A/D steer · Space brake · Shift drift · H horn · N radio · E exit | Joystick · BRAKE · DRIFT · HORN · RADIO · EXIT |
+| Plane | Space/Shift engine power up/down · W climb / S dive (brake on ground) · A/D bank | Joystick · THR+ · THR− |
+| Helicopter | Space rise · Shift sink · W/S tilt · A/D yaw | Joystick · UP · DOWN |
+| Boat | Like a car | Joystick |
+| Drone | G launch/recall · WASD fly · Space/Shift up/down · LMB fire (attack drone) | Phone → Stats → Launch · UP · DOWN · FIRE · EXIT |
+| Menus | Tab/M map · T phone · Esc pause | MAP / tap minimap · ☎ · II |
+
+## Modules (`js/`)
+| File | Role |
+|---|---|
+| `main.js` | Renderer, shared game context `G`, state machine (loading → ready → playing ⇄ paused / map / menu / dead), main loop |
+| `citymap.js` | Deterministic layout: districts, road grid, traffic lights, runways, GPS, 2D city drawing |
+| `world.js` | Chunk streaming, seeded generation, InstancedMesh buildings/trees/signals, collision & raycasts, LOD |
+| `environment.js` | Day/night, sun/moon, fog, weather (clear/rain/fog) with rain streaks |
+| `player.js`, `camera.js`, `input.js` | Character, chase/aim camera, unified keyboard/mouse/touch input with draggable layout |
+| `vehicles.js`, `traffic.js` | 8 road vehicle types, arcade handling, stunt-ramp jumps; traffic AI, pursuit AI, collisions, damage → fire → explosion |
+| `craft.js` | Planes, helicopters, boats (shared vehicle interface), player scout/attack drone, airport/marina spawns |
+| `combat.js`, `peds.js`, `police.js`, `gangs.js` | Weapons & explosions; pedestrians & armed AI; 1–5★ wanted with search zone; gang turfs & takeovers |
+| `economy.js`, `casino.js`, `clubs.js` | Shops, properties, businesses, garages, hangar, trafficking, couriers, phone; casino games; club interiors with the 18+ VIP lounge |
+| `missions.js` | Mission engine, 9-mission story, races, taxi, vigilante, armored-truck heist, stunt jumps, 30 seashells |
+| `particles.js`, `audio.js` | Particles; procedural engine, skid, crash, horn, guns, siren, club music and 3 radio stations |
+| `menus.js`, `ui.js`, `save.js`, `data.js`, `settings.js`, `i18n.js`, `utils.js` | Panels & weapon wheel, HUD/maps, save system, static data, quality presets, EN/DE text, helpers |
+
+## Content overview
+- **Story** (orange beam on the map, F to start): Fresh Off the Ferry → Collections → Hot Wheels → Dock Rats → First Shipment → Heat Wave → Sky Courier → The Gilded Job → King of Port Verano.
+- **Side activities** (phone → Missions): 3 street races with medals, taxi fares, vigilante levels, armored-truck heist; 6 unique stunt jumps (yellow ramps); 30 golden seashells.
+- **Skills** (phone → Stats): driving (grip), shooting (accuracy), flying (turn rate), stamina (sprint drain) improve as you play.
+- **Performance**: instanced buildings/trees/markers, one draw call per vehicle and pedestrian, pooled particles/peds/vehicles/projectiles, chunk streaming with view-distance fog, quality presets (Low/Medium/High) for phones.
