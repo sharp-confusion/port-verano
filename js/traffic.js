@@ -18,6 +18,8 @@ const MIX = {
   downtown: { sedan: 4, hatch: 2, taxi: 2.5, suv: 1.5, sports: 1.5, muscle: 0.6, van: 1.5, bus: 0.5, limo: 0.4, truck: 0.4 },
   suburbs: { sedan: 4, hatch: 2.5, suv: 2.5, pickup: 1.5, van: 1.5, muscle: 0.8, sports: 0.8, truck: 0.4 },
   docks: { truck: 4, van: 3, pickup: 2, sedan: 1.5, suv: 1 }, beach: { sports: 2.5, muscle: 1.5, sedan: 2, hatch: 1.5, suv: 1.5, taxi: 1, van: 0.8 },
+  uptown: { sedan: 4, taxi: 2, suv: 2, sports: 2, limo: 0.8, hatch: 1.5, van: 1, bus: 0.5 },
+  westside: { sedan: 4, suv: 3, pickup: 2, hatch: 2, muscle: 1, van: 1 },
   airport: { van: 3, taxi: 2.5, sedan: 2, truck: 2, bus: 0.8, limo: 0.5 }, desert: { pickup: 3, truck: 2, suv: 1.5, sedan: 1, muscle: 1, van: 1 },
 };
 function pickType(d, parked) {

@@ -69,8 +69,8 @@ function genData(cx, cz) {
     const W = lx1 - lx0, D = lz1 - lz0, mx = X0 + BLOCK / 2, mz = Z0 + BLOCK / 2;
     const d = district(mx, mz);
 
-    if (d === 'downtown') {
-      const cf = 1 - Math.min(1, Math.hypot(mx, mz) / 380);
+    if (d === 'downtown' || d === 'uptown') {
+      const cf = d === 'uptown' ? 0.75 - Math.min(0.75, Math.hypot(mx + 640, mz + 1200) / 420) : 1 - Math.min(1, Math.hypot(mx, mz) / 380);
       const roll = r();
       if (roll < 0.12) { // plaza with trees
         for (let i = 0; i < 6; i++) addTree(lx0 + 4 + r() * (W - 8), lz0 + 4 + r() * (D - 8), 0.9 + r() * 0.4, 'tree');
@@ -85,7 +85,7 @@ function genData(cx, cz) {
             w, dd, 14 + r() * (20 + 100 * cf), pick(PAL.downtown));
         }
       }
-    } else if (d === 'suburbs') {
+    } else if (d === 'suburbs' || d === 'westside') {
       if (r() < 0.12) { // park
         for (let i = 0; i < 12; i++) addTree(lx0 + 3 + r() * (W - 6), lz0 + 3 + r() * (D - 6), 0.8 + r() * 0.6, 'tree');
       } else {

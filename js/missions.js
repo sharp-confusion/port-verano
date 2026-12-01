@@ -8,6 +8,8 @@ import { rng } from './utils.js';
 
 const at = id => PLACES.find(p => p.id === id);
 const DINER = { x: -71.4, z: 120 };
+const NORTHGATE = { x: -628.4, z: -1160 };   // Vera Lisk's tower (uptown district)
+const CEDAR = { x: -1268.4, z: 40 };         // Tito's new street (westside district)
 const fmtT = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 // ---------- helpers used by mission definitions ----------
@@ -97,6 +99,63 @@ function storyDefs(G) {
           setup: d => { d.boss = spawnSquad(G, 1, { x0: 840, x1: 940, z0: -260, z1: -140 }, { gang: 'saltjaw', color: 0x111111, weapon: 'rifle', hp: 800 })[0];
             d.guards = spawnSquad(G, 4, { x0: 800, x1: 950, z0: -300, z1: -100 }, { gang: 'saltjaw', color: GANGS.saltjaw.color, weapon: 'smg' }); },
           done: d => !d.boss.alive },
+      ] },
+    // ---- chapter 2: the new districts ----
+    { id: 'm10', title: 'Northgate Welcome', giver: 'Vera Lisk', start: NORTHGATE, reward: 15000,
+      intro: 'A woman in a silver coat checks her watch. "Vera Lisk. I run Northgate. My client lands at the airport and hates waiting. Take my limo — and if it gets a scratch, so do you."',
+      steps: [
+        { text: 'Get in Vera\'s limousine.', target: d => ({ x: d.car.pos.x, z: d.car.pos.z, r: 0 }),
+          setup: d => { d.car = G.traffic.acquire('limo'); d.car.reset(-636.5, -1130, 0); d.car.parked = true; d.car.persistent = true; },
+          done: d => P().vehicle === d.car, fail: d => (d.car.state !== 'ok' ? 'The limo is wrecked' : null) },
+        { text: 'Pick up the client at the airport terminal.', target: { x: -570, z: -90, r: 10 }, vehicle: true, timer: 210,
+          done: d => P().vehicle === d.car, fail: d => (d.car.state !== 'ok' || d.car.health < 450 ? 'The limo is too damaged' : null) },
+        { text: 'Bring the client to Northgate without wrecking the limo.', target: { ...NORTHGATE, r: 10 }, vehicle: true, timer: 240,
+          done: d => P().vehicle === d.car, fail: d => (d.car.state !== 'ok' || d.car.health < 350 ? 'The limo is too damaged' : null) },
+      ] },
+    { id: 'm11', title: 'Cedar Ridge Cookout', giver: 'Tito', start: CEDAR, reward: 14000,
+      intro: 'Tito waves a spatula. "Moved out west to Cedar Ridge, nice and quiet. Except the Dust Kings think my street is theirs now. Help me hold it — two waves, maybe three."',
+      steps: [
+        { text: 'Defend Tito\'s street – wave 1.', target: { ...CEDAR, r: 40 }, setup: d => { G.combat.give('shotgun', 24); d.w = spawnSquad(G, 5, { x0: -1340, x1: -1220, z0: -40, z1: 120 }, { gang: 'dust', color: GANGS.dust.color, weapon: 'pistol' }); },
+          done: d => allDown(G, d.w) },
+        { text: 'Here comes wave 2 – they brought SMGs.', setup: d => { d.w = spawnSquad(G, 6, { x0: -1360, x1: -1200, z0: -60, z1: 140 }, { gang: 'dust', color: GANGS.dust.color, weapon: 'smg' }); },
+          done: d => allDown(G, d.w) },
+      ] },
+    { id: 'm12', title: 'Wrong Number', giver: 'Dex "Wire" Moreno', start: { x: 88.6, z: 200 }, reward: 16000,
+      intro: '"A city bus has our phones hidden under the back seat. Don\'t ask. Take the whole bus to the Dockside Garage. Yes, the whole bus."',
+      steps: [
+        { text: 'Steal the Metroliner bus.', target: d => ({ x: d.bus.pos.x, z: d.bus.pos.z, r: 0 }),
+          setup: d => { d.bus = G.traffic.acquire('bus'); d.bus.reset(83.5, 320, 0); d.bus.parked = true; d.bus.persistent = true; },
+          done: d => P().vehicle === d.bus, fail: d => (d.bus.state !== 'ok' ? 'The bus is wrecked' : null) },
+        { text: 'Drive the bus to the Dockside Garage – the police are on to you.', target: () => ({ x: at('garage1').x, z: at('garage1').z, r: 9 }), vehicle: true, timer: 240,
+          setup: () => G.police.setMin(2), done: d => P().vehicle === d.bus, fail: d => (d.bus.state !== 'ok' ? 'The bus is wrecked' : null) },
+      ] },
+    { id: 'm13', title: 'Velvet Rope', giver: 'Velvet Room manager', start: () => ({ x: at('velvet').x, z: at('velvet').z - 10 }), reward: 18000,
+      intro: 'The manager adjusts his tie. "Saints crew wants protection money from my club. You\'re the protection now."',
+      steps: [
+        { text: 'Take out the Saints outside the Velvet Room.', setup: d => { const v = at('velvet'); d.w = spawnSquad(G, 7, { x0: v.x - 60, x1: v.x + 60, z0: v.z - 60, z1: v.z + 60 }, { gang: 'saints', color: 0xf1c40f, weapon: 'pistol' }); },
+          done: d => allDown(G, d.w) },
+        { text: 'Their boss showed up himself – take him down.', target: d => ({ x: d.boss.pos.x, z: d.boss.pos.z, r: 0 }),
+          setup: d => { const v = at('velvet'); d.boss = spawnSquad(G, 1, { x0: v.x - 20, x1: v.x + 20, z0: v.z - 20, z1: v.z + 20 }, { gang: 'saints', color: 0x111111, weapon: 'smg', hp: 300 })[0]; },
+          done: d => !d.boss.alive },
+      ] },
+    { id: 'm14', title: 'Dust Devil', giver: 'Vera Lisk', start: NORTHGATE, reward: 20000,
+      intro: '"Courier bike, five drop points across the northern flats, four minutes. My buyers don\'t wait and neither does the sun."',
+      steps: [
+        { text: 'Get on the courier bike.', target: d => ({ x: d.bike.pos.x, z: d.bike.pos.z, r: 0 }),
+          setup: d => { d.bike = G.traffic.acquire('moto'); d.bike.reset(-636.5, -1110, 0, 0xe67e22); d.bike.parked = true; d.bike.persistent = true; },
+          done: d => P().vehicle === d.bike },
+        ...[[-320, -1360], [0, -1440], [160, -1120], [-160, -880], [-560, -960]].map(([x, z], i) => (
+          { text: `Drop point ${i + 1}/5.`, target: { x, z, r: 9 }, vehicle: true, timer: 80,
+            fail: d => (d.bike.state !== 'ok' ? 'The bike is wrecked' : null) })),
+      ] },
+    { id: 'm15', title: 'Penthouse', giver: 'Mama Rosa', start: DINER, reward: 150000,
+      intro: '"Vera Lisk was using you. She sold your name to the Saltjaw. Northgate tower, top floor guards, her bodyguards downstairs. Finish this." (You receive a Longreach .50.)',
+      steps: [
+        { text: 'Go to Northgate.', target: { x: -640, z: -1200, r: 60 }, setup: () => G.combat.give('sniper', 15) },
+        { text: 'Take out Vera\'s bodyguards.', setup: d => { d.g = spawnSquad(G, 8, { x0: -720, x1: -560, z0: -1280, z1: -1120 }, { kind: 'gang', gang: 'saltjaw', color: 0x222222, weapon: 'rifle' }); },
+          done: d => allDown(G, d.g) },
+        { text: 'Vera is escaping – stop her.', setup: d => { d.boss = spawnSquad(G, 1, { x0: -700, x1: -580, z0: -1260, z1: -1140 }, { gang: 'saltjaw', color: 0xc0c0c0, weapon: 'smg', hp: 500 })[0]; },
+          target: d => ({ x: d.boss.pos.x, z: d.boss.pos.z, r: 0 }), done: d => !d.boss.alive },
       ] },
   ];
 }

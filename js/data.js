@@ -25,7 +25,7 @@ export const PLACES = [
   { id: 'spray2', type: 'spray', name: 'Respray & Repair', vehicle: true, ...spot(5, -5, -1, true) },
   { id: 'casino', type: 'casino', name: 'The Gilded Wheel Casino', ...spot(0, 8, 1) },
   { id: 'nightclub', type: 'club', club: 'night', name: 'Neon Mirage Nightclub', price: 60000, income: 600, ...spot(2, -2, 1) },
-  { id: 'velvet', type: 'club', club: 'velvet', name: 'The Velvet Room', price: 90000, income: 900, ...spot(3, 8, -1) },
+  { id: 'velvet', type: 'club', club: 'velvet', name: 'The Velvet Room · 18+ VIP', price: 90000, income: 900, ...spot(3, 8, -1) },
   { id: 'safe1', type: 'safehouse', name: 'Palm Hollow Bungalow', price: 8000, ...spot(-4, 4, 1) },
   { id: 'safe2', type: 'safehouse', name: 'Meridian Loft', price: 45000, ...spot(0, -2, -1) },
   { id: 'garage1', type: 'garage', name: 'Dockside Garage', price: 12000, slots: 4, vehicle: true, ...spot(9, 0, 1, true) },

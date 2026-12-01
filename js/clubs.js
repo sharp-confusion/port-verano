@@ -109,14 +109,14 @@ export class Clubs {
   _build(type) {
     const G = this.G, E = G.economy, scene = new THREE.Scene(), boxes = [], spots = [], dancers = [], lights = [];
     scene.background = new THREE.Color(0x000000);
-    scene.add(new THREE.AmbientLight(0xffffff, 0.35));
-    const addLight = (c, x, z, y = 4.5) => { const l = new THREE.PointLight(c, 30, 22); l.position.set(x, y, z); scene.add(l); lights.push({ l, x, z }); };
+    scene.add(new THREE.AmbientLight(0xffffff, 1.1), new THREE.HemisphereLight(0xffd6f0, 0x402040, 0.8));
+    const addLight = (c, x, z, y = 4.5) => { const l = new THREE.PointLight(c, 80, 32, 1.4); l.position.set(x, y, z); scene.add(l); lights.push({ l, x, z }); };
     let rooms, tiles = null, entry, style;
 
     if (type === 'night') {
       style = 'night';
       const main = { x0: -15, x1: 15, z0: -12, z1: 12, h: 6 }; rooms = [main];
-      this._shell(scene, main, 0x14101e, 0x111111);
+      this._shell(scene, main, 0x3a2a5a, 0x2a2238);
       this._solid(scene, boxes, -3, 3, -12, -9.5, 1.2, 0x333344);             // DJ booth
       this._solid(scene, boxes, 12, 15, -8, 8, 1.1, 0x4a2a1a);                 // bar
       const s = sign('NEON MIRAGE', '#ff3fd0', 8); s.position.set(0, 4.2, -11.9); scene.add(s);
@@ -127,19 +127,28 @@ export class Clubs {
       for (let i = 0; i < 12; i++) { const d = makeDancer(false); d.root.position.set(-6 + Math.random() * 12, 0, -7 + Math.random() * 12); d.root.rotation.y = Math.random() * 6; scene.add(d.root); dancers.push([d, 'club']); }
       for (const [c, x, z] of [[0xff2fd0, -8, -6], [0x2fd0ff, 8, -6], [0x7d2fff, -8, 6], [0xffb02f, 8, 6]]) addLight(c, x, z);
       spots.push({ x: 0, z: 10.5, r: 1.6, name: 'Exit', act: () => this.exit() },
-        { x: 11, z: 0, r: 1.6, name: 'Bar – drink $20 (+25 health)', act: () => this._drink() });
+        { x: 11, z: 0, r: 1.6, name: 'Bar – free drink (+25 health)', act: () => this._drink() });
       entry = { x: 0, z: 9, h: Math.PI };
     } else {
       style = 'velvet';
       const main = { x0: -13, x1: 13, z0: -10, z1: 10, h: 5 }, vip = { x0: 30, x1: 44, z0: -7, z1: 7, h: 4 };
       rooms = [main, vip];
-      this._shell(scene, main, 0x2a0a14, 0x1a0a0a);
-      this._shell(scene, vip, 0x1a0510, 0x120408);
+      this._shell(scene, main, 0x5a1a30, 0x3a1a22);
+      this._shell(scene, vip, 0x4a1030, 0x30101c);
       this._solid(scene, boxes, -5, 5, -10, -5, 0.6, 0x3a0a1a);               // stage
       this._solid(scene, boxes, 10, 13, -4, 6, 1.1, 0x4a2a1a);                 // bar
       for (const x of [-8, -3, 3, 8]) this._solid(scene, boxes, x - 1, x + 1, 1, 2.5, 0.8, 0x5a1020);   // seating
       const s = sign('THE VELVET ROOM', '#ff4d6d', 8); s.position.set(0, 3.8, -9.9); scene.add(s);
       const v = sign('VIP · 18+', '#ffd700', 3); v.position.set(-12.9, 2.6, -7); v.rotation.y = Math.PI / 2; scene.add(v);
+      // make the VIP door impossible to miss: glowing gold doorway and a floor ring in front of it
+      const gold = new THREE.MeshBasicMaterial({ color: 0xffd23a, toneMapped: false });
+      const door = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 2.4), new THREE.MeshBasicMaterial({ color: 0x2a0010, toneMapped: false }));
+      door.position.set(-12.95, 1.2, -7); door.rotation.y = Math.PI / 2; scene.add(door);
+      for (const [w, h, y, z] of [[0.15, 2.6, 1.3, -7.9], [0.15, 2.6, 1.3, -6.1], [1.95, 0.15, 2.55, -7]]) {
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.1, h, w === 0.15 ? 0.15 : w), gold); bar.position.set(-12.9, y, z); scene.add(bar);
+      }
+      const ring = new THREE.Mesh(new THREE.RingGeometry(1.2, 1.5, 32).rotateX(-Math.PI / 2), gold);
+      ring.position.set(-11.5, 0.03, -7); scene.add(ring);
       for (const x of [-3, 3]) { const d = makeDancer(true); d.root.position.set(x, 0.6, -7.5); scene.add(d.root); dancers.push([d, 'stage']); }
       // roaming dancer: now and then walks over and gives the player a short flirty dance on the house
       const roam = makeDancer(true); roam.root.position.set(-9, 0, -3); scene.add(roam.root);
@@ -154,11 +163,11 @@ export class Clubs {
       for (const [c, x, z] of [[0xff2050, -6, -5], [0xff60a0, 6, -5], [0xa02050, 0, 5]]) addLight(c, x, z, 4);
       for (const [c, x, z] of [[0xff1040, 34, 0], [0xc02080, 40, 0]]) addLight(c, x, z, 3.5);
       spots.push({ x: 0, z: 8.5, r: 1.6, name: 'Exit', act: () => this.exit() },
-        { x: 9.3, z: 1, r: 1.6, name: 'Bar – drink $20 (+25 health)', act: () => this._drink() },
+        { x: 9.3, z: 1, r: 1.6, name: 'Bar – free drink (+25 health)', act: () => this._drink() },
         { x: -11.5, z: -7, r: 1.8, name: 'VIP lounge (18+)', act: () => this._vipDoor() },
         { x: 33.5, z: 5.5, r: 1.6, name: 'Back to the main room', act: () => this._tp(rooms[0], -10.5, -7, Math.PI / 2) },
-        { x: 34, z: -5, r: 1.6, name: 'Order champagne – $250', act: () => { if (E.spend(250)) G.ui.toast('Bottle service is on its way. 🍾', 2); } },
-        { x: 41, z: -4.5, r: 1.6, name: 'Private dance – $300', act: () => this._privateDance() });
+        { x: 34, z: -5, r: 1.6, name: 'Order champagne (free)', act: () => { G.ui.toast('Bottle service is on its way. 🍾', 2); } },
+        { x: 41, z: -4.5, r: 1.6, name: 'Private dance (free)', act: () => this._privateDance() });
       entry = { x: 0, z: 7, h: Math.PI };
     }
     return { scene, room: new Room(rooms, boxes), rooms, spots, dancers, lights, tiles, entry, style };
@@ -175,10 +184,10 @@ export class Clubs {
       G.player.pos.set(c.entry.x, 0, c.entry.z); G.player.facing = c.entry.h; G.player.vel.set(0, 0, 0);
       G.rig.yaw = c.entry.h + Math.PI; G.rig.first = true;
       G.audio.startMusic(c.style);
-      G.ui.toast(place.name, 2);
+      G.ui.toast(place.club === 'velvet' ? 'The Velvet Room – the 18+ VIP lounge is the gold door at the back left' : `${place.name} – the 18+ VIP lounge is at The Velvet Room (purple marker on the map)`, 5);
     };
     if (owner) go();
-    else G.menus.confirm(`Cover charge ${fmt(20)}. Head inside?`, () => { if (E.spend(20)) go(); }, place.name);
+    else go(); // entry is free for now
   }
 
   exit() {
@@ -196,25 +205,25 @@ export class Clubs {
     this.active.room.cur = room;
     G.player.pos.set(x, 0, z); G.player.facing = h; G.rig.yaw = h + Math.PI; G.rig.first = true;
   }
-  _drink() { const G = this.G; if (G.economy.spend(20)) { G.player.health = Math.min(G.player.maxHealth, G.player.health + 25); G.ui.toast('Cheers! +25 health', 1.5); } }
+  _drink() { const G = this.G; { G.player.health = Math.min(G.player.maxHealth, G.player.health + 25); G.ui.toast('Cheers! +25 health', 1.5); } }
   _vipDoor() {
     const G = this.G, E = G.economy;
     const enterVip = () => {
       const owner = !!E.owned[this.place.id];
       const go = () => this._tp(this.active.rooms[1], 33.5, 3.5, -Math.PI / 2);
       if (owner) { G.ui.toast('Welcome back, boss.', 1.5); go(); }
-      else G.menus.confirm(`VIP lounge entry: ${fmt(500)}.`, () => { if (E.spend(500)) go(); }, 'VIP Lounge');
+      else go(); // VIP entry is free for now
     };
     if (E.ageOK) enterVip();
     else G.menus.confirm('The VIP lounge is an 18+ area. Confirm that you are 18 or older to enter.', () => { E.ageOK = true; G.save(); enterVip(); }, '18+ Age Check');
   }
   _privateDance() {
     const G = this.G;
-    if (!G.economy.spend(300)) return;
+    
     const f = document.getElementById('fade');
     f.textContent = 'A private dance in a curtained booth…';
     f.classList.add('show');
-    setTimeout(() => { f.classList.remove('show'); G.ui.toast('Worth every dollar.', 2); }, 3500);
+    setTimeout(() => { f.classList.remove('show'); G.ui.toast('That was something.', 2); }, 3500);
   }
 
   _roam(dt, c) {
@@ -251,7 +260,7 @@ export class Clubs {
     this.t += dt;
     for (const [d, style] of c.dancers) animDancer(d, this.t, style);
     if (c.style === 'velvet' && this.roamer) this._roam(dt, c);
-    c.lights.forEach((o, i) => { o.l.position.x = o.x + Math.sin(this.t * 1.3 + i) * 3; o.l.position.z = o.z + Math.cos(this.t * 1.1 + i) * 3; o.l.intensity = 22 + Math.sin(this.t * 4 + i * 2) * 10; });
+    c.lights.forEach((o, i) => { o.l.position.x = o.x + Math.sin(this.t * 1.3 + i) * 3; o.l.position.z = o.z + Math.cos(this.t * 1.1 + i) * 3; o.l.intensity = 70 + Math.sin(this.t * 4 + i * 2) * 25; });
     if (c.tiles && Math.floor(this.t * 4) !== this._beat) {
       this._beat = Math.floor(this.t * 4);
       const col = new THREE.Color();

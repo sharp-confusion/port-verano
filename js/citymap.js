@@ -4,8 +4,8 @@ import { clamp, hash2 } from './utils.js';
 
 export const BLOCK = 80;
 export const CHUNK = 160;               // 2x2 blocks per streamed chunk
-export const LAND = { x0: -960, x1: 960, z0: -960, z1: 800 };
-export const CHUNK_RANGE = { x0: -6, x1: 5, z0: -6, z1: 4 };
+export const LAND = { x0: -1600, x1: 960, z0: -1600, z1: 800 };   // west (Cedar Ridge) and north (Northgate) added
+export const CHUNK_RANGE = { x0: -10, x1: 5, z0: -10, z1: 4 };
 export const ROAD_END_Z = 720;          // south of this is the beach sand
 
 export const DISTRICTS = {
@@ -15,14 +15,18 @@ export const DISTRICTS = {
   beach:    { name: 'Coral Strip',          ground: '#d8c48c', map: '#b9a46b' },
   airport:  { name: 'Verano International', ground: '#7f9461', map: '#5f7148' },
   desert:   { name: 'Dustline Flats',       ground: '#cfa56a', map: '#a7814d' },
+  uptown:   { name: 'Northgate',            ground: '#787b80', map: '#55595f' },
+  westside: { name: 'Cedar Ridge',          ground: '#628c4a', map: '#3f6035' },
 };
 
-export function inAirportCore(x, z) { return x < -480 && Math.abs(z) < 320; }
+export function inAirportCore(x, z) { return x < -480 && x > -960 && Math.abs(z) < 320; }
 
 export function district(x, z) {
   if (inAirportCore(x, z)) return 'airport';
   if (z > 640) return 'beach';
   if (x > 640) return 'docks';
+  if (Math.hypot(x + 640, z + 1200) < 320) return 'uptown';   // second skyline in the north
+  if (x < -960) return 'westside';
   if (z < -560) return 'desert';
   if (Math.hypot(x, z) < 360) return 'downtown';
   return 'suburbs';
@@ -32,13 +36,13 @@ export const roadHalf = k => (k % 4 === 0 ? 10 : 7);   // avenues every 4th line
 
 // vertical road (constant x = k*BLOCK) exists at position z?
 export function vRoad(k, z) {
-  if (k <= -12 || k >= 12) return false;
+  if (k <= -20 || k >= 12) return false;
   if (z < LAND.z0 || z > ROAD_END_Z) return false;
   return !inAirportCore(k * BLOCK, z);
 }
 // horizontal road (constant z = k*BLOCK) exists at position x?
 export function hRoad(k, x) {
-  if (k <= -12 || k * BLOCK > ROAD_END_Z) return false;
+  if (k <= -20 || k * BLOCK > ROAD_END_Z) return false;
   if (x <= LAND.x0 || x >= LAND.x1) return false;
   return !inAirportCore(x, k * BLOCK);
 }
@@ -73,8 +77,8 @@ export const PADS = [
 export const onLand = (x, z) => x > LAND.x0 && x < LAND.x1 && z > LAND.z0 && z < LAND.z1;
 
 export function snapToRoad(x, z) {
-  let kx = clamp(Math.round(x / BLOCK), -11, 11);
-  const kz = clamp(Math.round(z / BLOCK), -11, 9);
+  let kx = clamp(Math.round(x / BLOCK), -19, 11);
+  const kz = clamp(Math.round(z / BLOCK), -19, 9);
   if (inAirportCore(kx * BLOCK, kz * BLOCK)) kx = -6;
   return { x: kx * BLOCK, z: kz * BLOCK };
 }

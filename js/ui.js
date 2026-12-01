@@ -6,8 +6,8 @@ import { goFullscreen } from './utils.js';
 import { PLACES, MARKER_COLORS, GANGS } from './data.js';
 
 const $ = s => document.querySelector(s);
-const MAPB = { x0: -1060, x1: 1060, z0: -1060, z1: 900 };
-const LABELS = [['downtown', 0, 0], ['suburbs', -300, 420], ['suburbs', 320, -380], ['docks', 800, -60],
+const MAPB = { x0: -1700, x1: 1060, z0: -1700, z1: 900 };
+const LABELS = [['downtown', 0, 0], ['suburbs', -300, 420], ['suburbs', 320, -380], ['docks', 800, -60], ['uptown', -640, -1200], ['westside', -1280, 0],
   ['beach', 0, 760], ['airport', -720, 0], ['desert', 0, -800]];
 const SPEC = [
   ['quality', 'select', ['low', 'medium', 'high']],
