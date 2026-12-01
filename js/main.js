@@ -279,9 +279,12 @@ async function load() {
   env.setWeather(settings.weather);
   let hadSave = false;
   try { hadSave = loadGame(G); } catch (e) { console.warn('Save could not be loaded, starting fresh', e); }
-  const home = PLACES.find(p => p.id === economy.spawn) || SPAWN;
+  // TEMPORARY: always start in front of The Velvet Room. Set TEMP_SPAWN to null to restore normal spawning.
+  const TEMP_SPAWN = 'velvet';
+  const home = PLACES.find(p => p.id === (TEMP_SPAWN || economy.spawn)) || SPAWN;
   player.pos.set(home.x, 0, home.z);
   player.facing = Math.PI; rig.yaw = 0;
+  if (TEMP_SPAWN === 'velvet') { player.facing = -Math.PI / 2; rig.yaw = Math.PI / 2; } // face the club entrance
   if (!hadSave) { combat.give('pistol', 48); combat.select('pistol'); economy.money = 2500; }
   let total = null;
   for (;;) {
