@@ -29,6 +29,9 @@ const canvas = document.getElementById('game');
 const input = new Input(canvas);
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: !isTouchDevice(), powerPreference: 'high-performance' });
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+// filmic tone mapping: softer highlights and more natural contrast than plain sRGB output
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.35;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(65, innerWidth / innerHeight, 0.1, 600);
 
@@ -40,7 +43,7 @@ const game = {
 };
 
 // Shared context passed to every system.
-const G = { scene, camera, input, game, stats: { kills: 0, maxStars: 0, deaths: 0, arrests: 0 } };
+const G = { scene, camera, input, game, renderer, stats: { kills: 0, maxStars: 0, deaths: 0, arrests: 0 } };
 Object.defineProperty(G, 'q', { get: () => q });
 G.world = new World(scene, renderer, q);
 G.env = new Environment(scene, G.world, q);
@@ -103,6 +106,7 @@ const ui = G.ui = new UI({
   renderInfo: () => `${renderer.info.render.calls} calls · ${world.chunks.size} chunks · ${traffic.list.length} veh · ${peds.list.length} peds`,
 });
 
+input.onToggleRun = on => ui.toast(on ? 'Running ON (Caps Lock to walk)' : 'Walking (Caps Lock to run)', 1.4);
 input.onAction = a => {
   if (performance.now() - game.lastChange < 200) return;
   const s = game.state;

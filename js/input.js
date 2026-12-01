@@ -38,6 +38,11 @@ export class Input {
 
   _setupKeyboardMouse() {
     addEventListener('keydown', e => {
+      if (e.code === 'CapsLock' && !e.repeat) { // run toggle on desktop (Shift still sprints while held)
+        this.sprintToggle = !this.sprintToggle;
+        this.onToggleRun?.(this.sprintToggle);
+        return;
+      }
       const a = KEYMAP[e.code];
       if (!a) return;
       if (e.code === 'Tab' || e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
@@ -54,9 +59,15 @@ export class Input {
     });
     addEventListener('mouseup', e => this.held.delete(e.button === 2 ? 'aim' : 'fire'));
     addEventListener('mousemove', e => {
+      if (this.cursorMode) { // uncaptured mouse: aim at the cursor, turn by pushing it toward the edges (see update)
+        this.cursor = { x: e.clientX / innerWidth * 2 - 1, y: -(e.clientY / innerHeight * 2 - 1) };
+        return;
+      }
       if (!this.locked) return;
       this.look.dx += e.movementX; this.look.dy += e.movementY;
     });
+    document.addEventListener('mouseleave', () => { this.cursor = null; });
+    addEventListener('blur', () => { this.cursor = null; });
     addEventListener('wheel', e => {
       if (!this.locked) return;
       const a = e.deltaY > 0 ? 'weaponNext' : 'weaponPrev';
@@ -164,7 +175,15 @@ export class Input {
     for (const b of this.buttons) if (b.dataset.ctx) b.classList.toggle('ctx-hidden', !list.includes(b.dataset.action));
   }
 
+  // Mouse can't be captured (embedded browser views): visible cursor, shots go through it.
+  get cursorMode() { return this.noLock && document.pointerLockElement !== this.canvas && !this.touchActive; }
+
   update() {
+    if (this.cursorMode && this.cursor) { // edge turning: the closer to the edge, the faster the camera turns
+      const edge = (v, dz) => Math.sign(v) * Math.max(0, (Math.abs(v) - dz) / (1 - dz));
+      this.look.dx += edge(this.cursor.x, 0.55) * 16;
+      this.look.dy -= edge(this.cursor.y, 0.7) * 8;
+    }
     let x = 0, y = 0;
     if (this.held.has('left')) x -= 1;
     if (this.held.has('right')) x += 1;
@@ -176,7 +195,7 @@ export class Input {
     this.move.x = x; this.move.y = y;
   }
 
-  isHeld(a) { return a === 'sprint' ? this.held.has('sprint') || (this.touchActive && this.sprintToggle) : this.held.has(a); }
+  isHeld(a) { return a === 'sprint' ? this.held.has('sprint') || this.sprintToggle : this.held.has(a); }
   rawHeld(a) { return this.held.has(a); }
   pressed(a) { return this.pressedSet.has(a); }
   endFrame() { this.pressedSet.clear(); this.look.dx = this.look.dy = 0; }

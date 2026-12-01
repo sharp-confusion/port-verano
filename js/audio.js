@@ -60,6 +60,14 @@ export class GameAudio {
     g.gain.setValueAtTime(0.6 * att(dist * 0.5), t); g.gain.exponentialRampToValueAtTime(0.001, t + 1.2);
     o.connect(g); g.connect(this.master); o.start(t); o.stop(t + 1.2);
   }
+  // short thud confirming a hit (deeper on a kill)
+  hit(kill) {
+    if (!this.ctx) return;
+    const c = this.ctx, t = c.currentTime, o = c.createOscillator(), g = c.createGain();
+    o.type = 'square'; o.frequency.setValueAtTime(kill ? 140 : 260, t); o.frequency.exponentialRampToValueAtTime(60, t + 0.08);
+    g.gain.setValueAtTime(kill ? 0.18 : 0.1, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
+    o.connect(g); g.connect(this.master); o.start(t); o.stop(t + 0.12);
+  }
   gunshot(dist, heavy = false) {
     const a = att(dist * 0.4);
     this._burst(heavy ? 0.35 : 0.12, heavy ? 1800 : 3500, 0.5 * a);

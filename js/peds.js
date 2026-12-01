@@ -74,7 +74,10 @@ export class Peds {
       state: o.state || 'walk', t: 0, facing: Math.random() * 6.28, speed: 1.1 + Math.random() * 0.6,
       shootT: 0.8 + Math.random(), burst: 0, los: false, losT: 0, hostile: !!o.hostile, deadT: 0,
       goal: null, corner: null, threat: null, attacked: false, idleFor: 3,
+      wounded: false, hitDir: null, fallDir: 0, fallFrom: null, cowerFor: 0,
     });
+    if (p.bloodPool) { p.bloodPool.visible = false; this.poolFree?.push(p.bloodPool); p.bloodPool = null; }
+    p.mesh.scale.y = 1;
     p.pos.set(x, 0, z);
     p.mesh.visible = true; p.mesh.rotation.set(0, p.facing, 0);
     if (p.state === 'walk') p.corner = this.nearestCorner(x, z);
@@ -119,7 +122,9 @@ export class Peds {
   damage(p, dmg, src, dx = 0, dz = 0) {
     if (!p.alive) return;
     p.hp -= dmg;
+    p.hitDir = { x: dx, z: dz };
     if (p.hp <= 0) { this.kill(p, src); return; }
+    if (p.hp < 35) p.wounded = true; // limps from now on
     if (src !== 'player') return;
     p.attacked = true;
     if (p.kind === 'civ') {
@@ -129,9 +134,11 @@ export class Peds {
 
   kill(p, src) {
     const G = this.G;
-    p.alive = false; p.state = 'dead'; p.deadT = 0;
-    p.mesh.rotation.set(-Math.PI / 2, p.facing, 0, 'YXZ');
-    p.mesh.position.set(p.pos.x, 0.2, p.pos.z);
+    p.alive = false; p.state = 'dead'; p.deadT = 0; p.mesh.scale.y = 1;
+    // fall away from the shot over half a second (animated in update), then a blood pool spreads
+    const h = p.hitDir || { x: -Math.sin(p.facing), z: -Math.cos(p.facing) };
+    p.fallDir = Math.atan2(h.x, h.z); p.fallFrom = { x: p.pos.x, z: p.pos.z };
+    p.bloodPool = this._pool(p.pos.x + h.x * 0.9, p.pos.z + h.z * 0.9);
     const drop = { civ: [0.35, 5, 40], gang: [0.6, 20, 90], cop: [0.3, 10, 50], swat: [0.3, 20, 60], soldier: [0.3, 30, 80], own: [0, 0, 0] }[p.kind];
     if (Math.random() < drop[0]) this.dropCash(p.pos.x, p.pos.z, Math.round(drop[1] + Math.random() * (drop[2] - drop[1])));
     if (src === 'player') {
@@ -140,6 +147,19 @@ export class Peds {
       G.stats.kills++;
     }
     this.noise(p.pos, 30, 'death', src);
+  }
+
+  // dark red decal under a body; grows in update, released with the body
+  _pool(x, z) {
+    if (!this.poolGeo) {
+      this.poolGeo = new THREE.CircleGeometry(1, 14).rotateX(-Math.PI / 2);
+      this.poolMat = new THREE.MeshBasicMaterial({ color: 0x4a0606, transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+      this.poolFree = [];
+    }
+    const m = this.poolFree.pop() || new THREE.Mesh(this.poolGeo, this.poolMat);
+    m.position.set(x, 0.03, z); m.scale.setScalar(0.05); m.visible = true;
+    if (!m.parent) this.G.scene.add(m);
+    return m;
   }
 
   dropCash(x, z, amount) {
@@ -160,7 +180,22 @@ export class Peds {
 
     for (const p of this.list) {
       p.t += dt;
-      if (!p.alive) { p.deadT += dt; continue; }
+      if (!p.alive) {
+        p.deadT += dt;
+        if (p.deadT < 0.7) { // topple: rotate about the feet, slide a little with the hit
+          const k = Math.min(1, p.deadT / 0.5), e = k * k;
+          p.mesh.rotation.set(-Math.PI / 2 * e, p.fallDir + Math.PI, 0, 'YXZ');
+          p.mesh.position.set(p.fallFrom.x, 0.2 * e, p.fallFrom.z);
+        }
+        if (p.bloodPool) p.bloodPool.scale.setScalar(Math.min(1.1, 0.05 + p.deadT * 0.12));
+        continue;
+      }
+      // someone aiming a gun at you: civilians freeze and cower, then run (or call the police)
+      if (p.kind === 'civ' && (p.state === 'walk' || p.state === 'idle') && G.game.aiming && !P.vehicle) {
+        const cam = G.camera, dx = p.pos.x - cam.position.x, dz = p.pos.z - cam.position.z, d = Math.hypot(dx, dz);
+        const f = this._fwd || (this._fwd = new THREE.Vector3()); cam.getWorldDirection(f);
+        if (d < 25 && (dx * f.x + dz * f.z) / d > 0.97) { p.state = 'cower'; p.t = 0; p.threat = { x: P.pos.x, z: P.pos.z }; }
+      }
       let mx = 0, mz = 0, sp = 0;
       const toP = () => { const dx = P.pos.x - p.pos.x, dz = P.pos.z - p.pos.z, d = Math.hypot(dx, dz) || 1; return [dx / d, dz / d, d]; };
       switch (p.state) {
@@ -201,7 +236,14 @@ export class Peds {
           break;
         }
         case 'leave': { const [dx, dz] = toP(); mx = -dx; mz = -dz; sp = 3; break; }
+        case 'cower': { // crouched, facing the gun
+          const [dx, dz] = toP(); p.facing = Math.atan2(dx, dz);
+          if (p.t > (p.cowerFor || (p.cowerFor = 2.5 + Math.random() * 2.5))) { p.cowerFor = 0; p.state = Math.random() < 0.3 ? 'call' : 'flee'; p.threat = { x: P.pos.x, z: P.pos.z }; p.t = 0; }
+          break;
+        }
       }
+      p.mesh.scale.y = p.state === 'cower' ? 0.62 : 1;
+      if (p.wounded) sp *= 0.55;
       if (sp > 0) {
         const ox = p.pos.x, oz = p.pos.z;
         p.pos.x += mx * sp * dt; p.pos.z += mz * sp * dt;
@@ -216,7 +258,7 @@ export class Peds {
       }
       const bob = sp > 0 ? Math.abs(Math.sin(p.t * (sp > 3 ? 12 : 7))) * 0.07 : 0;
       p.mesh.position.set(p.pos.x, bob, p.pos.z);
-      p.mesh.rotation.y = p.facing;
+      p.mesh.rotation.set(0, p.facing, p.wounded && sp > 0 ? Math.sin(p.t * 6) * 0.12 : 0); // limp sway
     }
 
     // cleanup: far away, or dead for a while and out of view
@@ -225,7 +267,10 @@ export class Peds {
       const p = this.list[i], d = Math.hypot(p.pos.x - P.pos.x, p.pos.z - P.pos.z);
       const gone = d > 170 || (!p.alive && p.deadT > 25 && !fr.containsPoint(v3.set(p.pos.x, 1, p.pos.z)))
         || (p.state === 'leave' && d > 50 && !fr.containsPoint(v3.set(p.pos.x, 1, p.pos.z)));
-      if (gone) { p.mesh.visible = false; this.list.splice(i, 1); this.pool.push(p); }
+      if (gone) {
+        p.mesh.visible = false; this.list.splice(i, 1); this.pool.push(p);
+        if (p.bloodPool) { p.bloodPool.visible = false; this.poolFree.push(p.bloodPool); p.bloodPool = null; }
+      }
     }
 
     for (let i = this.pickups.length - 1; i >= 0; i--) {

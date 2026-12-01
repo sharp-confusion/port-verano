@@ -15,12 +15,13 @@ Progress saves to the browser (localStorage) every 30 s, after purchases and mis
 ## Controls
 | | Desktop | Touch |
 |---|---|---|
-| On foot | WASD move · mouse look · Shift sprint · Space jump · LMB shoot · RMB aim · R reload · Q weapon wheel / mouse wheel cycle · F interact · E or F enter vehicle | Left joystick · right-side drag · RUN · JUMP · FIRE · AIM · WPN · USE · ENTER |
+| On foot | WASD move · mouse look · Shift sprint (hold) / Caps Lock run toggle · Space jump · LMB shoot · RMB aim · R reload · Q weapon wheel / mouse wheel cycle · F interact · E or F enter vehicle | Left joystick · right-side drag · RUN · JUMP · FIRE · AIM · WPN · USE · ENTER |
 | Car / bike | W/S gas, brake/reverse · A/D steer · Space brake · Shift drift · H horn · N radio · E or F exit | Joystick · BRAKE · DRIFT · HORN · RADIO · EXIT |
 | Plane | Space/Shift engine power up/down · W climb / S dive (brake on ground) · A/D bank | Joystick · THR+ · THR− |
 | Helicopter | Space rise · Shift sink · W/S tilt · A/D yaw | Joystick · UP · DOWN |
 | Boat | Like a car | Joystick |
 | Drone | G launch/recall · WASD fly · Space/Shift up/down · LMB fire (attack drone) | Phone → Stats → Launch · UP · DOWN · FIRE · EXIT |
+| No mouse capture (embedded browsers) | Cursor aims and shoots where you point · push the cursor to a screen edge to turn | |
 | Menus | Tab/M map · T phone · Esc pause | MAP / tap minimap · ☎ · II |
 
 ## Modules (`js/`)
@@ -42,5 +43,7 @@ Progress saves to the browser (localStorage) every 30 s, after purchases and mis
 ## Content overview
 - **Story** (orange beam on the map, F to start): Fresh Off the Ferry → Collections → Hot Wheels → Dock Rats → First Shipment → Heat Wave → Sky Courier → The Gilded Job → King of Port Verano.
 - **Side activities** (phone → Missions): 3 street races with medals, taxi fares, vigilante levels, armored-truck heist; 6 unique stunt jumps (yellow ramps); 30 golden seashells.
+- **Shops**: 2 gun shops, 2 clothing stores, food stands (heal), pharmacy (first aid, vest, energy drink), Sunline Motors car dealer, respray, garages, hangar.
+- **Realism**: filmic tone mapping and gradient sky, blood and bullet-impact effects, bodies fall and bleed, wounded people limp, civilians cower when aimed at, hip fire is less accurate than aiming, damage falls off with range, badly hurt player moves slower.
 - **Skills** (phone → Stats): driving (grip), shooting (accuracy), flying (turn rate), stamina (sprint drain) improve as you play.
 - **Performance**: instanced buildings/trees/markers, one draw call per vehicle and pedestrian, pooled particles/peds/vehicles/projectiles, chunk streaming with view-distance fog, quality presets (Low/Medium/High) for phones.

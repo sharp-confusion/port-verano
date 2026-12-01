@@ -76,7 +76,8 @@ export class Player {
       if (this.exhausted && this.stamina > 30) this.exhausted = false;
     }
 
-    const target = mag > 0.05 ? (sprint ? 7.6 : 4.4 * Math.max(mag, 0.35)) : 0;
+    const injured = this.health < 30 ? 0.7 : 1; // badly hurt: slower, can't sprint as fast
+    const target = mag > 0.05 ? (sprint ? 7.6 : 4.4 * Math.max(mag, 0.35)) * injured : 0;
     const k = 1 - Math.exp(-(this.onGround ? 14 : 3) * dt);
     this.vel.x += (wx * target - this.vel.x) * k;
     this.vel.z += (wz * target - this.vel.z) * k;

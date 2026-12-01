@@ -99,6 +99,17 @@ export class UI {
     $('#startOverlay').classList.remove('hidden');
   }
   hideStart() { $('#startOverlay').classList.add('hidden'); }
+  // brief X where the shot landed (screen centre, or the cursor when aiming with a visible cursor)
+  hitMarker(kill, head) {
+    let m = this._hm;
+    if (!m) { m = this._hm = document.createElement('div'); m.id = 'hitmark'; document.body.appendChild(m); }
+    const c = this.G.input.cursorMode && this.G.input.cursor;
+    m.style.left = c ? ((c.x + 1) / 2 * 100) + '%' : '50%';
+    m.style.top = c ? ((1 - c.y) / 2 * 100) + '%' : '50%';
+    m.className = kill ? 'kill' : head ? 'head' : '';
+    void m.offsetWidth; m.classList.add('show');
+    this.G.audio.hit?.(kill);
+  }
   setClickOverlay(v) { if (this.cache.click !== v) { this.cache.click = v; $('#clickToPlay').classList.toggle('hidden', !v); } }
   showPause(v) { $('#pauseMenu').classList.toggle('hidden', !v); if (v) this.showPanel('pause'); }
   showDeath(v, title = '', sub = '') {
@@ -177,7 +188,9 @@ export class UI {
     const flash = pol.level > 0 && pol.searching;
     if (this.cache.flash !== flash) { this.cache.flash = flash; $('#stars').classList.toggle('flash', flash); }
     const scoped = g.aiming && C.weapon.scope && !p.vehicle;
-    this._toggle('#crosshair', g.state === 'playing' && !scoped && (g.aiming || !C.weapon.melee));
+    const cursorAim = this.G.input.cursorMode;
+    document.body.classList.toggle('cursor-aim', cursorAim && g.state === 'playing');
+    this._toggle('#crosshair', g.state === 'playing' && !scoped && !cursorAim && (g.aiming || !C.weapon.melee));
     this._toggle('#scope', g.state === 'playing' && scoped);
     if (g.hurtT > 0) { g.hurtT -= dt; this._toggle('#hurtOn', true); } else this._toggle('#hurtOn', false);
     const v = p.vehicle;

@@ -2,7 +2,7 @@
 // contraband trading loop: suppliers → cargo → buyers with fluctuating district prices, stash houses,
 // couriers, police checkpoints and rival ambushes. Also the in-game phone.
 import * as THREE from 'three';
-import { PLACES, MARKER_COLORS, GOODS, CARGO_CAP, WEAPONS, WEAPON_ORDER, OUTFITS, GANGS } from './data.js';
+import { PLACES, MARKER_COLORS, GOODS, CARGO_CAP, WEAPONS, WEAPON_ORDER, OUTFITS, GANGS, DEALER_STOCK } from './data.js';
 import { el, fmt } from './menus.js';
 import { openCasino } from './casino.js';
 import { PAINTS } from './vehicles.js';
@@ -92,8 +92,48 @@ export class Economy {
 
   interact(p) {
     const fn = { gunshop: this._gunshop, outfits: this._outfits, spray: this._spray, casino: () => openCasino(this.G), club: this._club,
-      safehouse: this._safehouse, garage: this._garage, hangar: this._hangar, supplier: this._supplier, buyer: this._buyer, stash: this._stash }[p.type];
+      safehouse: this._safehouse, garage: this._garage, hangar: this._hangar, supplier: this._supplier, buyer: this._buyer, stash: this._stash,
+      food: this._food, pharmacy: this._pharmacy, dealer: this._dealer }[p.type];
     fn.call(this, p);
+  }
+
+  // simple one-screen shop: items = [{ label, price, can(), buy() }]
+  _shop(p, title, items) {
+    this.G.menus.open(p.name, [{ name: title, render: (b, rer) => {
+      b.append(this._money());
+      for (const it of items) b.append(el('div', { class: 'row' }, el('span', {}, it.label),
+        el('button', { disabled: this.money < it.price || (it.can && !it.can()), onclick: () => { if (this.spend(it.price)) { it.buy(); this.G.save(); rer(); } } }, fmt(it.price))));
+    } }]);
+  }
+  _food(p) {
+    const P = this.G.player, heal = n => () => { P.health = Math.min(P.maxHealth, P.health + n); this.G.ui.toast('Tasty.', 1.2); };
+    const hurt = () => P.health < P.maxHealth;
+    this._shop(p, 'Menu', [
+      { label: 'Snack (+20 health)', price: 12, can: hurt, buy: heal(20) },
+      { label: 'Meal (+50 health)', price: 35, can: hurt, buy: heal(50) },
+      { label: 'Family feast (full health)', price: 80, can: hurt, buy: heal(100) },
+    ]);
+  }
+  _pharmacy(p) {
+    const P = this.G.player;
+    this._shop(p, 'Pharmacy', [
+      { label: 'First-aid kit (full health)', price: 150, can: () => P.health < P.maxHealth, buy: () => { P.health = P.maxHealth; } },
+      { label: 'Light vest (+40 armor)', price: 250, can: () => P.armor < 100, buy: () => { P.armor = Math.min(100, P.armor + 40); } },
+      { label: 'Energy drink (refill stamina)', price: 8, buy: () => { P.stamina = 100; P.exhausted = false; } },
+    ]);
+  }
+  _dealer(p) {
+    const G = this.G;
+    this._shop(p, 'Showroom', DEALER_STOCK.map(s => ({
+      label: `${G.traffic.specName ? G.traffic.specName(s.type) : s.type} (delivered outside)`, price: s.price,
+      buy: () => {
+        const v = G.traffic.acquire(s.type);
+        if (!v) return;
+        v.reset(p.lot.x, p.lot.z, 0, (Math.random() * 0xffffff) | 0);
+        v.parked = true; v.persistent = true;
+        G.ui.toast('Your new ride is parked outside.', 2.5);
+      },
+    })));
   }
 
   _buyProperty(p, rer) {

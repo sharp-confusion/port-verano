@@ -21,6 +21,7 @@ export class Environment {
     this.sun.shadow.bias = -0.0006;
     scene.add(this.hemi, this.sun, this.sun.target);
     this._sky = new THREE.Color(); this._tmp = new THREE.Color();
+    this._makeSky();
     this._makeRain();
     this.setQuality(q);
   }
@@ -32,6 +33,30 @@ export class Environment {
     return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
   }
   get wetness() { return this.rain; }
+
+  // Gradient sky dome (deeper colour overhead, hazy horizon matching the fog) with a sun/moon glow.
+  _makeSky() {
+    this.skyU = {
+      top: { value: new THREE.Color() }, horizon: { value: new THREE.Color() },
+      sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunCol: { value: new THREE.Color() }, glow: { value: 1 },
+    };
+    const mat = new THREE.ShaderMaterial({
+      uniforms: this.skyU, side: THREE.BackSide, depthWrite: false, fog: false, toneMapped: false,
+      vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); vec4 p = modelViewMatrix * vec4(position,1.0); gl_Position = projectionMatrix * p; gl_Position.z = gl_Position.w; }',
+      fragmentShader: `uniform vec3 top, horizon, sunDir, sunCol; uniform float glow; varying vec3 vDir;
+        void main(){
+          float h = clamp(vDir.y, 0.0, 1.0);
+          vec3 c = mix(horizon, top, pow(h, 0.55));
+          float s = max(dot(normalize(vDir), normalize(sunDir)), 0.0);
+          c += sunCol * (pow(s, 600.0) * 2.5 + pow(s, 12.0) * 0.35) * glow;
+          gl_FragColor = vec4(c, 1.0);
+          #include <colorspace_fragment>
+        }`,
+    });
+    this.skyMesh = new THREE.Mesh(new THREE.SphereGeometry(400, 24, 12), mat);
+    this.skyMesh.frustumCulled = false; this.skyMesh.renderOrder = -1;
+    this.scene.add(this.skyMesh);
+  }
 
   _makeRain() {
     const N = 1400;
@@ -85,6 +110,15 @@ export class Environment {
     this.sun.intensity = (0.2 + 1.6 * day) * (1 - 0.5 * this.rain - 0.35 * this.fogAmt);
     this.hemi.intensity = (0.3 + 0.6 * day) * (1 - 0.25 * overcast);
     this.world.setNight(1 - day);
+
+    // sky dome follows the camera; horizon = fog colour so distant buildings fade into the haze
+    const U = this.skyU;
+    this.skyMesh.position.copy(camPos);
+    U.horizon.value.copy(sky);
+    U.top.value.copy(sky).multiplyScalar(0.55 + 0.1 * overcast).lerp(this._tmp.set(0x1d4f9c), day * 0.45 * (1 - overcast));
+    U.sunDir.value.copy(this.sun.position).sub(this.sun.target.position).normalize();
+    U.sunCol.value.copy(this.sun.color);
+    U.glow.value = (1 - overcast) * (0.25 + 0.75 * Math.max(day, 0.15));
 
     // rain streaks around the camera
     if (this.rain > 0.03) {

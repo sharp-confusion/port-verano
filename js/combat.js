@@ -97,6 +97,8 @@ export class Combat {
   _aimRay(spread, range) {
     const cam = this.G.camera, P = this.G.player;
     cam.getWorldDirection(_d); _o.copy(cam.position);
+    const inp = this.G.input;
+    if (inp.cursorMode && inp.cursor) _d.set(inp.cursor.x, inp.cursor.y, 0.5).unproject(cam).sub(cam.position).normalize();
     if (this.G.game.touchUI) {
       let best = null, bestDot = Math.cos(0.15);
       for (const p of this.G.peds.list) {
@@ -107,6 +109,10 @@ export class Combat {
         if (dot > bestDot && (p.hostile || p.kind !== 'civ')) { bestDot = dot; best = p; }
       }
       if (best) _d.set(best.pos.x - _o.x, 1.2 - _o.y, best.pos.z - _o.z).normalize();
+    }
+    if (this.G.game.aiming && !P.vehicle) { // slight breathing sway while aiming, less with shooting skill
+      const t = this.G.game.time, s = 0.004 * (1 - (this.G.skills?.shooting || 0) / 150);
+      _d.x += Math.sin(t * 1.3) * s; _d.y += Math.sin(t * 2.1) * s * 0.6; _d.normalize();
     }
     if (spread) {
       _d.x += (Math.random() - 0.5) * 2 * spread; _d.y += (Math.random() - 0.5) * 2 * spread; _d.z += (Math.random() - 0.5) * 2 * spread;
@@ -142,14 +148,19 @@ export class Combat {
   applyHit(hit, dmg, src, d) {
     const G = this.G;
     if (src === 'player' && hit.kind !== 'world' && G.skills) G.skills.shooting = Math.min(100, G.skills.shooting + 0.08);
-    if (hit.kind === 'ped') G.peds.damage(hit.obj, dmg * (hit.head ? 2.5 : 1), src, d.x, d.z);
+    if (hit.kind === 'ped') {
+      const p = hit.obj, wasAlive = p.alive;
+      G.peds.damage(p, dmg * (hit.head ? 2.5 : 1), src, d.x, d.z);
+      G.particles.blood(hit.point.x, hit.point.y, hit.point.z, d.x, d.z, hit.head ? 16 : 10);
+      if (src === 'player') G.ui.hitMarker(wasAlive && !p.alive, hit.head);
+    }
     else if (hit.kind === 'vehicle') {
       hit.obj.damage(dmg * 0.8);
       if (hit.obj === G.player.vehicle && src !== 'player') G.hurtPlayer(dmg * 0.3);
       if (src === 'player' && hit.obj.siren) G.police.crime(30, hit.obj.pos);
     } else if (hit.kind === 'air') { hit.obj.hp -= dmg; if (src === 'player') G.police.crime(20, G.player.pos); }
-    else if (hit.kind === 'player') G.hurtPlayer(dmg);
-    else if (hit.t < 400) G.particles.fire(hit.point.x, hit.point.y, hit.point.z);
+    else if (hit.kind === 'player') { G.hurtPlayer(dmg); G.particles.blood(hit.point.x, hit.point.y, hit.point.z, d.x, d.z, 6); }
+    else if (hit.t < 400) G.particles.impact(hit.point.x - d.x * 0.1, hit.point.y - d.y * 0.1, hit.point.z - d.z * 0.1);
   }
 
   tracer(a, b) {
@@ -170,10 +181,13 @@ export class Combat {
 
   _fire(w) {
     const G = this.G, P = G.player, muzzle = this._muzzle();
+    // hip fire is less accurate than aimed fire; damage falls off toward max range
+    const hip = G.game.aiming ? 1 : 1.8;
     for (let k = 0; k < (w.pellets || 1); k++) {
-      const tStart = this._aimRay(w.spread * (1 + this.bloom * 3) * (1 - (this.G.skills?.shooting || 0) / 250), w.range);
+      const tStart = this._aimRay(w.spread * hip * (1 + this.bloom * 3) * (1 - (this.G.skills?.shooting || 0) / 250), w.range);
       const hit = this.hitscan(_o, _d, w.range + tStart, 'player', tStart);
-      this.applyHit(hit, w.dmg, 'player', _d);
+      const falloff = Math.max(0.5, 1 - 0.5 * Math.max(0, hit.t - tStart) / w.range);
+      this.applyHit(hit, w.dmg * falloff, 'player', _d);
       this.tracer(muzzle, hit.point);
     }
     G.rig.pitch = Math.max(-0.35, G.rig.pitch - w.recoil);

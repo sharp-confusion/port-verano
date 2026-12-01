@@ -52,6 +52,21 @@ export class Particles {
     const tex = spriteTex();
     this.smokeSys = new System(scene, 400, 2.4, false, tex);
     this.fireSys = new System(scene, 300, 1.3, true, tex);
+    this.bloodSys = new System(scene, 300, 0.28, false, tex);
+    this.dustSys = new System(scene, 200, 0.6, false, tex);
+  }
+  // spray of blood along the bullet direction (dx, dz), falls under gravity
+  blood(x, y, z, dx = 0, dz = 0, n = 10) {
+    for (let i = 0; i < n; i++) {
+      const s = 1 + Math.random() * 3;
+      this.bloodSys.emit(x, y, z, dx * s + (Math.random() - 0.5) * 1.5, Math.random() * 2, dz * s + (Math.random() - 0.5) * 1.5,
+        0.5 + Math.random() * 0.4, 0.45 + Math.random() * 0.15, 0.02, 0.02, -9);
+    }
+  }
+  // bullet hitting concrete/asphalt: dust puff plus a couple of sparks
+  impact(x, y, z) {
+    for (let i = 0; i < 5; i++) this.dustSys.emit(x, y, z, (Math.random() - 0.5) * 1.2, Math.random() * 1.2, (Math.random() - 0.5) * 1.2, 0.5 + Math.random() * 0.4, 0.62, 0.6, 0.56, 0.3);
+    for (let i = 0; i < 3; i++) this.fireSys.emit(x, y, z, (Math.random() - 0.5) * 5, Math.random() * 4, (Math.random() - 0.5) * 5, 0.12, 1, 0.8, 0.4, -8);
   }
   smoke(x, y, z, dark = false) {
     const s = dark ? 0.12 : 0.55;
@@ -67,5 +82,5 @@ export class Particles {
     }
     for (let i = 0; i < 30; i++) this.smokeSys.emit(x, y + 1, z, (Math.random() - 0.5) * 6, 2 + Math.random() * 4, (Math.random() - 0.5) * 6, 3, 0.15, 0.15, 0.15, 0.5);
   }
-  update(dt) { this.smokeSys.update(dt); this.fireSys.update(dt); }
+  update(dt) { this.smokeSys.update(dt); this.fireSys.update(dt); this.bloodSys.update(dt); this.dustSys.update(dt); }
 }

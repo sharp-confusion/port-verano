@@ -128,3 +128,15 @@ body.editing #lookZone, body.editing #joyZone { pointer-events: none; }
 #timer:empty { display: none; }
 .skill { display: inline-block; width: 160px; height: 8px; background: #ffffff22; border-radius: 4px; overflow: hidden; }
 .skill i { display: block; height: 100%; background: #ffcc33; }
+
+/* uncaptured mouse: aim with a visible crosshair cursor */
+body.cursor-aim #game { cursor: crosshair; }
+
+/* hit marker: small X that flashes on a hit (red on a kill) */
+#hitmark { position: fixed; width: 18px; height: 18px; margin: -9px; pointer-events: none; z-index: 6; opacity: 0; }
+#hitmark::before, #hitmark::after { content: ''; position: absolute; left: 8px; top: -2px; width: 2px; height: 22px; background: #fff; transform: rotate(45deg); }
+#hitmark::after { transform: rotate(-45deg); }
+#hitmark.head::before, #hitmark.head::after { background: #ffd23a; }
+#hitmark.kill::before, #hitmark.kill::after { background: #ff3030; }
+#hitmark.show { animation: hitmark 0.25s ease-out; }
+@keyframes hitmark { from { opacity: 1; transform: scale(1.3); } to { opacity: 0; transform: scale(1); } }

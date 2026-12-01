@@ -39,6 +39,17 @@ export const PLACES = [
   { id: 'buy_desert', type: 'buyer', name: 'Dustline Truckstop', ...spot(4, -9, -1) },
   { id: 'stash_docks', type: 'stash', name: 'Ironwake Stash House', price: 20000, ...spot(11, 2, -1) },
   { id: 'stash_desert', type: 'stash', name: 'Dustline Stash House', price: 15000, ...spot(-6, -10, 1) },
+  { id: 'food1', type: 'food', name: 'Taco Loco Stand', ...spot(2, 3, 1) },
+  { id: 'food2', type: 'food', name: 'Big Bun Burgers', ...spot(-3, -4, -1) },
+  { id: 'pharmacy', type: 'pharmacy', name: 'Greenleaf Pharmacy', ...spot(-1, 5, -1) },
+  { id: 'gunshop2', type: 'gunshop', name: 'Desert Iron Supply', ...spot(-5, -6, 1) },
+  { id: 'outfits2', type: 'outfits', name: 'Seabreeze Boutique', ...spot(1, 6, 1) },
+  { id: 'dealer', type: 'dealer', name: 'Sunline Motors', ...spot(6, 1, 1), lot: spot(6, 1, 1, true) },
+];
+// vehicles sold at the car dealer (delivered to the parking lane outside)
+export const DEALER_STOCK = [
+  { type: 'moto', price: 4500 }, { type: 'sedan', price: 9000 }, { type: 'van', price: 11000 },
+  { type: 'truck', price: 16000 }, { type: 'sports', price: 32000 },
 ];
 export const HOSPITAL = { x: -148.5, z: -120 };
 export const POLICE_STATION = spot(1, -1, 1);
@@ -46,6 +57,7 @@ export const POLICE_STATION = spot(1, -1, 1);
 export const MARKER_COLORS = {
   gunshop: 0xff5544, outfits: 0xff66cc, spray: 0x44aaff, casino: 0xffd700, club: 0xcc44ff, safehouse: 0x66ff66,
   garage: 0x44ddff, hangar: 0xaaaaaa, supplier: 0xff9933, buyer: 0x33ff99, stash: 0xddaa55,
+  food: 0xffaa22, pharmacy: 0xeeeeff, dealer: 0x3366ff,
 };
 
 export const GANGS = {
