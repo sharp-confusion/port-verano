@@ -106,11 +106,112 @@ export class Clubs {
     boxes.push({ x0, x1, z0, z1, h });
   }
 
+  // ---- Velvet Room look: dark plum walls, glossy tiles, velvet curtains, lit stage with poles,
+  // back-lit bar with bottles, couches with candle tables, neon trim and a gold VIP room. ----
+  _velvetDecor(scene, boxes, main, vip) {
+    const canvasTex = (w, h, draw, rep) => {
+      const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+      if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]); }
+      return t;
+    };
+    const floorTex = canvasTex(128, 128, (g) => {
+      for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) { g.fillStyle = (i + j) % 2 ? '#1a0c14' : '#2b1220'; g.fillRect(i * 64, j * 64, 64, 64); }
+      g.strokeStyle = '#4a2236'; g.lineWidth = 2; g.strokeRect(0, 0, 128, 128); g.strokeRect(0, 0, 64, 64); g.strokeRect(64, 64, 64, 64);
+    }, [13, 10]);
+    const wallTex = canvasTex(128, 256, (g, w, h) => {
+      g.fillStyle = '#2a0f22'; g.fillRect(0, 0, w, h);
+      for (let x = 0; x < w; x += 32) { g.fillStyle = 'rgba(255,120,200,0.05)'; g.fillRect(x, 0, 14, h); }
+      g.fillStyle = '#140810'; g.fillRect(0, h * 0.62, w, h * 0.38);                  // dark wainscot
+      g.fillStyle = '#c9a227'; g.fillRect(0, h * 0.62, w, 3);                         // brass rail
+    }, [8, 1]);
+    const curtainTex = canvasTex(256, 64, (g, w, h) => {
+      const gr = g.createLinearGradient(0, 0, 32, 0);
+      gr.addColorStop(0, '#3a0010'); gr.addColorStop(0.5, '#9a0f2e'); gr.addColorStop(1, '#3a0010');
+      g.fillStyle = gr; for (let x = 0; x < w; x += 32) { g.save(); g.translate(x, 0); g.fillRect(0, 0, 32, h); g.restore(); }
+    }, [3, 1]);
+    const L = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.6, metalness: 0, ...o });
+    const glow = c => new THREE.MeshBasicMaterial({ color: c, toneMapped: false });
+    const add = (geo, mat, x, y, z, ry = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.y = ry; scene.add(m); return m; };
+    const solid = (x0, x1, z0, z1, h, mat) => { add(new THREE.BoxGeometry(x1 - x0, h, z1 - z0), mat, (x0 + x1) / 2, h / 2, (z0 + z1) / 2); boxes.push({ x0, x1, z0, z1, h }); };
+    const neon = (x0, z0, x1, z1, y, c) => { const len = Math.hypot(x1 - x0, z1 - z0); const m = add(new THREE.BoxGeometry(0.06, 0.06, len), glow(c), (x0 + x1) / 2, y, (z0 + z1) / 2); m.rotation.y = Math.atan2(x1 - x0, z1 - z0); };
+    const room = (b, wallMat, trim) => {
+      const W = b.x1 - b.x0, D = b.z1 - b.z0, cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2;
+      add(new THREE.BoxGeometry(W, b.h, D), wallMat, cx, b.h / 2, cz).material.side = THREE.BackSide;
+      add(new THREE.PlaneGeometry(W, D).rotateX(-Math.PI / 2), L(0xffffff, { map: floorTex, roughness: 0.18, metalness: 0.2 }), cx, 0.01, cz);
+      add(new THREE.PlaneGeometry(W, D).rotateX(Math.PI / 2), L(0x0a0508, { roughness: 1 }), cx, b.h - 0.01, cz);
+      neon(b.x0 + 0.05, b.z0 + 0.05, b.x1 - 0.05, b.z0 + 0.05, b.h - 0.15, trim); neon(b.x0 + 0.05, b.z1 - 0.05, b.x1 - 0.05, b.z1 - 0.05, b.h - 0.15, trim);
+      neon(b.x0 + 0.05, b.z0 + 0.05, b.x0 + 0.05, b.z1 - 0.05, b.h - 0.15, trim); neon(b.x1 - 0.05, b.z0 + 0.05, b.x1 - 0.05, b.z1 - 0.05, b.h - 0.15, trim);
+    };
+    const wallMat = L(0xffffff, { map: wallTex, roughness: 0.85 });
+    room(main, wallMat, 0xff3a8a);
+    room(vip, wallMat, 0xffc83a);
+
+    // stage + runway: glossy black, pink LED edges, velvet curtain behind, two chrome poles, spotlights
+    const stageMat = L(0x111014, { roughness: 0.15, metalness: 0.4 });
+    solid(-5, 5, -10, -5, 0.6, stageMat);
+    solid(-1, 1, -5, -3, 0.6, stageMat);
+    neon(-5, -4.98, -1, -4.98, 0.6, 0xff3a8a); neon(1, -4.98, 5, -4.98, 0.6, 0xff3a8a);
+    neon(-1, -3, 1, -3, 0.6, 0xff3a8a); neon(-1.02, -5, -1.02, -3, 0.6, 0xff3a8a); neon(1.02, -5, 1.02, -3, 0.6, 0xff3a8a);
+    add(new THREE.PlaneGeometry(10, 4.4), L(0xffffff, { map: curtainTex, roughness: 0.9 }), 0, 2.8, -9.95);
+    const chrome = L(0xdddddd, { roughness: 0.15, metalness: 0.9 });
+    for (const x of [-3.7, 3.7, 0]) add(new THREE.CylinderGeometry(0.04, 0.04, 4.4, 10), chrome, x, 0.6 + 2.2, x === 0 ? -3.6 : -7.5);
+    for (const x of [-3, 3]) {
+      const sp = new THREE.SpotLight(0xffd0e8, 160, 12, 0.42, 0.5, 1.2); sp.position.set(x * 0.6, 4.9, -3.5); sp.target.position.set(x, 0.6, -7.5);
+      scene.add(sp, sp.target);
+      const cone = add(new THREE.ConeGeometry(1.4, 4.3, 20, 1, true), new THREE.MeshBasicMaterial({ color: 0xffc0e0, transparent: true, opacity: 0.06, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }), 0, 0, 0);
+      cone.position.set((x * 0.6 + x) / 2, 2.75, (-3.5 - 7.5) / 2); cone.lookAt(x, 0.6, -7.5); cone.rotateX(-Math.PI / 2);
+    }
+
+    // bar: dark wood with brass top, pink under-glow, back-bar shelves of lit bottles, stools
+    solid(10, 13, -4, 6, 1.1, L(0x3a1d12, { roughness: 0.5 }));
+    add(new THREE.BoxGeometry(3.2, 0.06, 10.2), L(0xc9a227, { roughness: 0.25, metalness: 0.8 }), 11.5, 1.13, 1);
+    neon(9.98, -4, 9.98, 6, 0.15, 0xff3a8a);
+    for (let s = 0; s < 3; s++) {
+      add(new THREE.BoxGeometry(0.4, 0.04, 9), L(0x1a0a0a), 12.75, 1.6 + s * 0.6, 1);
+      neon(12.55, -3.5, 12.55, 5.5, 1.63 + s * 0.6, 0xffb060);
+      for (let i = 0; i < 14; i++) add(new THREE.CylinderGeometry(0.05, 0.06, 0.32, 6), glow([0x3aff9a, 0xffb040, 0xff4060, 0x60b0ff, 0xf0f0f0][(i + s) % 5]), 12.75, 1.78 + s * 0.6, -3.2 + i * 0.62);
+    }
+    for (let z = -3; z <= 5; z += 1.6) {
+      add(new THREE.CylinderGeometry(0.04, 0.04, 0.75, 8), chrome, 9.3, 0.38, z);
+      add(new THREE.CylinderGeometry(0.24, 0.24, 0.08, 14), L(0x7a0a24, { roughness: 0.7 }), 9.3, 0.78, z);
+    }
+
+    // couches (seat + backrest in red velvet) with small tables and candles
+    const velvetMat = L(0x8a0f2e, { roughness: 0.95 }), tableMat = L(0x111111, { roughness: 0.2, metalness: 0.5 });
+    for (const x of [-8, -3, 3, 8]) {
+      solid(x - 1, x + 1, 1, 2.5, 0.45, velvetMat);
+      add(new THREE.BoxGeometry(2, 0.6, 0.25), velvetMat, x, 0.75, 2.4);
+      add(new THREE.CylinderGeometry(0.4, 0.4, 0.05, 16), tableMat, x, 0.55, 0.2);
+      add(new THREE.CylinderGeometry(0.05, 0.05, 0.5, 8), tableMat, x, 0.27, 0.2);
+      add(new THREE.CylinderGeometry(0.05, 0.05, 0.1, 8), glow(0xffb040), x, 0.63, 0.2);
+    }
+    // wall sconces along the side walls
+    for (const z of [-6, 0, 6]) for (const x of [-12.95, 12.95]) if (!(x > 0 && z > -4.5)) add(new THREE.BoxGeometry(0.06, 0.5, 0.25), glow(0xffa860), x, 2.6, z);
+
+    // VIP room: booths, round stage with gold ring and pole, champagne table, curtains on the end wall
+    for (const x0 of [30, 42]) { solid(x0, x0 + 2, -6, 6, 0.45, velvetMat); add(new THREE.BoxGeometry(0.3, 0.7, 12), velvetMat, x0 === 30 ? 30.15 : 43.85, 0.8, 0); }
+    solid(35.5, 38.5, -1.5, 1.5, 0.4, stageMat);
+    const ring = add(new THREE.TorusGeometry(1.55, 0.04, 6, 40), glow(0xffc83a), 37, 0.4, 0); ring.rotation.x = Math.PI / 2;
+    add(new THREE.CylinderGeometry(0.04, 0.04, 3.6, 10), chrome, 37.6, 0.4 + 1.8, 0);
+    add(new THREE.PlaneGeometry(14, 3.6), L(0xffffff, { map: curtainTex, roughness: 0.9 }), 37, 2, 6.95, Math.PI);
+    add(new THREE.CylinderGeometry(0.5, 0.5, 0.05, 16), tableMat, 34, 0.55, -4.2);
+    add(new THREE.CylinderGeometry(0.18, 0.14, 0.3, 12), chrome, 34, 0.72, -4.2);
+    const vsp = new THREE.SpotLight(0xffe0c0, 120, 8, 0.5, 0.5, 1.2); vsp.position.set(37, 3.9, 0); vsp.target.position.set(37, 0, 0); scene.add(vsp, vsp.target);
+  }
+
+  _mirrorBall(scene, x, y, z) {
+    const ball = new THREE.Mesh(new THREE.IcosahedronGeometry(0.4, 1), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.05, metalness: 0.6, flatShading: true, emissive: 0x9a8aa0 }));
+    ball.position.set(x, y, z); scene.add(ball);
+    return ball;
+  }
+
   _build(type) {
     const G = this.G, E = G.economy, scene = new THREE.Scene(), boxes = [], spots = [], dancers = [], lights = [];
     scene.background = new THREE.Color(0x000000);
-    scene.add(new THREE.AmbientLight(0xffffff, 1.1), new THREE.HemisphereLight(0xffd6f0, 0x402040, 0.8));
-    const addLight = (c, x, z, y = 4.5) => { const l = new THREE.PointLight(c, 80, 32, 1.4); l.position.set(x, y, z); scene.add(l); lights.push({ l, x, z }); };
+    const velvet = type !== 'night';
+    scene.add(new THREE.AmbientLight(0xffffff, velvet ? 0.45 : 1.1), new THREE.HemisphereLight(0xffd6f0, 0x402040, velvet ? 0.5 : 0.8));
+    const addLight = (c, x, z, y = 4.5, base = 70) => { const l = new THREE.PointLight(c, base, 32, 1.4); l.position.set(x, y, z); scene.add(l); lights.push({ l, x, z, base }); };
     let rooms, tiles = null, entry, style;
 
     if (type === 'night') {
@@ -133,12 +234,8 @@ export class Clubs {
       style = 'velvet';
       const main = { x0: -13, x1: 13, z0: -10, z1: 10, h: 5 }, vip = { x0: 30, x1: 44, z0: -7, z1: 7, h: 4 };
       rooms = [main, vip];
-      this._shell(scene, main, 0x5a1a30, 0x3a1a22);
-      this._shell(scene, vip, 0x4a1030, 0x30101c);
-      this._solid(scene, boxes, -5, 5, -10, -5, 0.6, 0x3a0a1a);               // stage
-      this._solid(scene, boxes, 10, 13, -4, 6, 1.1, 0x4a2a1a);                 // bar
-      for (const x of [-8, -3, 3, 8]) this._solid(scene, boxes, x - 1, x + 1, 1, 2.5, 0.8, 0x5a1020);   // seating
-      const s = sign('THE VELVET ROOM', '#ff4d6d', 8); s.position.set(0, 3.8, -9.9); scene.add(s);
+      this._velvetDecor(scene, boxes, main, vip);
+      const s = sign('THE VELVET ROOM', '#ff4d6d', 8); s.position.set(0, 4.25, -9.9); scene.add(s);
       const v = sign('VIP · 18+', '#ffd700', 3); v.position.set(-12.9, 2.6, -7); v.rotation.y = Math.PI / 2; scene.add(v);
       // make the VIP door impossible to miss: glowing gold doorway and a floor ring in front of it
       const gold = new THREE.MeshBasicMaterial({ color: 0xffd23a, toneMapped: false });
@@ -154,14 +251,12 @@ export class Clubs {
       const roam = makeDancer(true); roam.root.position.set(-9, 0, -3); scene.add(roam.root);
       this.roamer = { d: roam, home: { x: -9, z: -3 }, state: 'idle', t: 20 + Math.random() * 25 };
       for (let i = 0; i < 6; i++) { const d = makeDancer(false); d.root.position.set(-9 + i * 3.5, 0, 4 + (i % 2) * 2); d.root.rotation.y = Math.PI; scene.add(d.root); dancers.push([d, 'club']); }
-      // VIP lounge: booths + round stage
-      this._solid(scene, boxes, 30, 32, -6, 6, 0.9, 0x5a1020);
-      this._solid(scene, boxes, 42, 44, -6, 6, 0.9, 0x5a1020);
-      this._solid(scene, boxes, 35.5, 38.5, -1.5, 1.5, 0.4, 0x3a0a1a);
       for (const [x, z] of [[37, 0], [31.2, -3]]) { const d = makeDancer(true); d.root.position.set(x, x > 33 ? 0.4 : 0.9, z); scene.add(d.root); dancers.push([d, 'stage']); }
-      const vs = sign('VIP LOUNGE', '#ffd700', 5); vs.position.set(37, 3, -6.9); scene.add(vs);
-      for (const [c, x, z] of [[0xff2050, -6, -5], [0xff60a0, 6, -5], [0xa02050, 0, 5]]) addLight(c, x, z, 4);
-      for (const [c, x, z] of [[0xff1040, 34, 0], [0xc02080, 40, 0]]) addLight(c, x, z, 3.5);
+      const vs = sign('VIP LOUNGE', '#ffd700', 5); vs.position.set(37, 3.1, -6.9); scene.add(vs);
+      // moody coloured fill lights (they drift and pulse in update); stage spotlights are static
+      for (const [c, x, z, b] of [[0xff3a8a, -8, -2, 35], [0x8a3aff, 8, -2, 35], [0xffa040, 0, 6, 25]]) addLight(c, x, z, 4.5, b);
+      for (const [c, x, z, b] of [[0xff2a60, 34, 0, 25], [0xffc040, 40, 0, 22]]) addLight(c, x, z, 3.5, b);
+      this.mirrorBall = this._mirrorBall(scene, 0, 4.3, 0);
       spots.push({ x: 0, z: 8.5, r: 1.6, name: 'Exit', act: () => this.exit() },
         { x: 9.3, z: 1, r: 1.6, name: 'Bar – free drink (+25 health)', act: () => this._drink() },
         { x: -11.5, z: -7, r: 1.8, name: 'VIP lounge (18+)', act: () => this._vipDoor() },
@@ -260,7 +355,8 @@ export class Clubs {
     this.t += dt;
     for (const [d, style] of c.dancers) animDancer(d, this.t, style);
     if (c.style === 'velvet' && this.roamer) this._roam(dt, c);
-    c.lights.forEach((o, i) => { o.l.position.x = o.x + Math.sin(this.t * 1.3 + i) * 3; o.l.position.z = o.z + Math.cos(this.t * 1.1 + i) * 3; o.l.intensity = 70 + Math.sin(this.t * 4 + i * 2) * 25; });
+    c.lights.forEach((o, i) => { o.l.position.x = o.x + Math.sin(this.t * 1.3 + i) * 3; o.l.position.z = o.z + Math.cos(this.t * 1.1 + i) * 3; o.l.intensity = o.base * (1 + Math.sin(this.t * 4 + i * 2) * 0.35); });
+    if (c.style === 'velvet' && this.mirrorBall) this.mirrorBall.rotation.y += dt * 0.6;
     if (c.tiles && Math.floor(this.t * 4) !== this._beat) {
       this._beat = Math.floor(this.t * 4);
       const col = new THREE.Color();
