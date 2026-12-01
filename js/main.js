@@ -323,12 +323,16 @@ function frame() {
     else if (v) {
       if (input.pressed('horn')) audio.horn(0);
       if (input.pressed('radio')) cycleRadio();
-      if (input.pressed('enter')) exitVehicle();
+      // F also gets out, unless it is needed for a drive-in place (garage, respray…).
+      const fExit = input.pressed('interact') && !economy.nearPlace(v.pos, true);
+      if (input.pressed('enter') || fExit) { exitVehicle(); input.pressedSet.delete('interact'); }
     } else {
       player.update(dt, input, rig.yaw, W);
       if (!inside) {
         nearVeh = traffic.findEnterable(player.pos) || G.fleet.findEnterable(player.pos);
-        if (nearVeh && input.pressed('enter')) { enterVehicle(nearVeh); nearVeh = null; }
+        // F also gets in, unless a mission start or shop is right here.
+        const fEnter = input.pressed('interact') && !missions.nearStart(player.pos) && !economy.nearPlace(player.pos, false);
+        if (nearVeh && (input.pressed('enter') || fEnter)) { enterVehicle(nearVeh); nearVeh = null; input.pressedSet.delete('interact'); }
       }
     }
     if (inside) {

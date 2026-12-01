@@ -15,8 +15,8 @@ Progress saves to the browser (localStorage) every 30 s, after purchases and mis
 ## Controls
 | | Desktop | Touch |
 |---|---|---|
-| On foot | WASD move · mouse look · Shift sprint · Space jump · LMB shoot · RMB aim · R reload · Q weapon wheel / mouse wheel cycle · F interact · E enter vehicle | Left joystick · right-side drag · RUN · JUMP · FIRE · AIM · WPN · USE · ENTER |
-| Car / bike | W/S gas, brake/reverse · A/D steer · Space brake · Shift drift · H horn · N radio · E exit | Joystick · BRAKE · DRIFT · HORN · RADIO · EXIT |
+| On foot | WASD move · mouse look · Shift sprint · Space jump · LMB shoot · RMB aim · R reload · Q weapon wheel / mouse wheel cycle · F interact · E or F enter vehicle | Left joystick · right-side drag · RUN · JUMP · FIRE · AIM · WPN · USE · ENTER |
+| Car / bike | W/S gas, brake/reverse · A/D steer · Space brake · Shift drift · H horn · N radio · E or F exit | Joystick · BRAKE · DRIFT · HORN · RADIO · EXIT |
 | Plane | Space/Shift engine power up/down · W climb / S dive (brake on ground) · A/D bank | Joystick · THR+ · THR− |
 | Helicopter | Space rise · Shift sink · W/S tilt · A/D yaw | Joystick · UP · DOWN |
 | Boat | Like a car | Joystick |

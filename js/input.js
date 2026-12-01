@@ -48,6 +48,7 @@ export class Input {
     addEventListener('blur', () => { this.held.clear(); });
     this.canvas.addEventListener('contextmenu', e => e.preventDefault());
     this.canvas.addEventListener('mousedown', e => {
+      if (this.noLock && !this.touchActive) this.lockPointer(); // keep trying to capture the mouse
       if (!this.locked) return;
       this._press(e.button === 2 ? 'aim' : 'fire');
     });
@@ -64,11 +65,18 @@ export class Input {
   }
 
   // noLock: pointer lock is unavailable (embedded views, some browsers) → play without it, mouse moves still look.
+  // A single failure is often just the browser's cooldown after Esc, so only fall back after
+  // repeated failures; any successful lock switches the fallback off again.
   get locked() { return document.pointerLockElement === this.canvas || this.noLock; }
   lockPointer() {
-    if (this.noLock) return;
-    if (!this._lockErr) { this._lockErr = true; document.addEventListener('pointerlockerror', () => { this.noLock = true; }); }
-    try { const p = this.canvas.requestPointerLock(); if (p && p.catch) p.catch(() => { this.noLock = true; }); } catch { this.noLock = true; }
+    if (!this._lockErr) {
+      this._lockErr = true; this.lockFails = 0;
+      const fail = () => { if (++this.lockFails >= 3) this.noLock = true; };
+      document.addEventListener('pointerlockerror', fail);
+      document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement === this.canvas) { this.noLock = false; this.lockFails = 0; } });
+      this._fail = fail;
+    }
+    try { const p = this.canvas.requestPointerLock({ unadjustedMovement: false }); if (p && p.catch) p.catch(() => {}); } catch { this._fail(); }
   }
   unlockPointer() { if (document.pointerLockElement === this.canvas) document.exitPointerLock(); }
 
