@@ -221,8 +221,21 @@ function applyQuality() {
   camera.far = q.fog + 80;
   camera.updateProjectionMatrix();
 }
+// 'auto' follows the input actually used: a touch switches to touch controls,
+// keyboard or real mouse movement switches back to desktop controls.
+let lastInput = null; // 'touch' | 'desktop' | null (not yet known → guess from the device)
+function noteInput(kind) {
+  if (settings.touchMode !== 'auto' || kind === lastInput) return;
+  const was = game.touchUI; lastInput = kind; applyTouchMode();
+  if (game.touchUI !== was && game.state === 'ready') ui.showStart(game.touchUI);
+}
+addEventListener('pointerdown', e => noteInput(e.pointerType === 'touch' ? 'touch' : 'desktop'), true);
+addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && (e.movementX || e.movementY)) noteInput('desktop'); }, true);
+addEventListener('keydown', () => noteInput('desktop'), true);
+
 function applyTouchMode() {
-  game.touchUI = settings.touchMode === 'on' || (settings.touchMode === 'auto' && isTouchDevice());
+  const auto = lastInput ? lastInput === 'touch' : isTouchDevice();
+  game.touchUI = settings.touchMode === 'on' || (settings.touchMode === 'auto' && auto);
   input.touchActive = game.touchUI;
   document.body.classList.toggle('touch', game.touchUI);
   document.getElementById('touch').classList.toggle('hidden', !game.touchUI);
