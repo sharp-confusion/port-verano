@@ -60,6 +60,51 @@ function animDancer(d, t, style) {
   }
 }
 
+// Private-dance routine (k = seconds since start, 22 s total). Suggestive club dancing, no contact:
+// body rolls facing the seat, a turn with a look back, a slow dip, leaning on the couch back, a spin and a pose.
+const ease = x => x * x * (3 - 2 * x), seg = (k, a, b) => Math.max(0, Math.min(1, (k - a) / (b - a)));
+function animPrivate(d, k) {
+  const sway = Math.sin(k * 1.5), roll = Math.sin(k * 3);
+  const base = Math.PI; // facing the seat (seat is at -z from the dancer)
+  // reset
+  d.body.position.set(sway * 0.12, 0.88, 0); d.body.rotation.set(0, 0, sway * 0.22);
+  d.torso.rotation.set(roll * 0.12, 0, -sway * 0.15);
+  d.legL.rotation.set(0, 0, 0); d.legR.rotation.set(0, 0, 0);
+  d.armL.rotation.set(0, 0, 0); d.armR.rotation.set(0, 0, 0);
+  let turn = 0;
+  if (k < 5) {                                   // 1) facing you: body roll, hands slide from overhead down the sides
+    const h = 1 - ease(seg(k, 0.5, 4.5));
+    d.armL.rotation.z = -0.3 - h * 2.4; d.armR.rotation.z = 0.3 + h * 2.4;
+    d.torso.rotation.x = 0.1 + roll * 0.18;
+  } else if (k < 9.5) {                          // 2) turn around, hips sway, look back over the shoulder
+    turn = Math.PI * ease(seg(k, 5, 6));
+    d.body.position.x = sway * 0.18; d.body.rotation.z = sway * 0.3;
+    d.torso.rotation.y = 0.7 * ease(seg(k, 6, 7)) * (1 - ease(seg(k, 8.8, 9.5)));
+    d.armL.rotation.z = -0.5; d.armR.rotation.z = 2.6 + sway * 0.2;
+    turn -= Math.PI * ease(seg(k, 8.8, 9.5));
+  } else if (k < 13.5) {                         // 3) slow dip down and back up, hands on knees
+    const dip = Math.sin(Math.PI * seg(k, 9.5, 13.5));
+    d.body.position.y = 0.88 - dip * 0.42;
+    d.legL.rotation.x = -dip * 0.9; d.legR.rotation.x = -dip * 0.9;
+    d.legL.rotation.z = -dip * 0.35; d.legR.rotation.z = dip * 0.35;
+    d.torso.rotation.x = dip * 0.45;
+    d.armL.rotation.x = -dip * 1.1; d.armR.rotation.x = -dip * 1.1;
+  } else if (k < 18.5) {                         // 4) lean in, hands on the couch back either side, slow sway
+    const lean = ease(seg(k, 13.5, 14.5)) * (1 - ease(seg(k, 17.8, 18.5)));
+    d.torso.rotation.x = lean * 0.75 + roll * 0.08;
+    d.armL.rotation.x = -lean * 1.9; d.armR.rotation.x = -lean * 1.9;
+    d.armL.rotation.z = -lean * 0.35; d.armR.rotation.z = lean * 0.35;
+    d.body.position.z = -lean * 0.15;
+  } else {                                       // 5) spin, then a hand-on-hip pose
+    turn = Math.PI * 2 * ease(seg(k, 18.5, 20));
+    const pose = ease(seg(k, 20, 20.6));
+    d.armL.rotation.z = -0.3 - pose * 0.5; d.armL.rotation.x = -pose * 0.4;
+    d.armR.rotation.z = 0.3 + pose * 2.5;
+    d.body.rotation.z = 0.2 * pose;
+  }
+  d.root.rotation.y = base + turn;
+}
+
 function sign(text, color, w = 4) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 128;
   const g = c.getContext('2d');
@@ -304,7 +349,7 @@ export class Clubs {
         { x: 31.5, z: 10.5, r: 1.6, name: 'Back to the main room', act: () => this._tp(rooms[0], -10.5, -7, Math.PI / 2) },
         { x: 45, z: 9.6, r: 2, name: 'VIP bar – free champagne', act: () => { G.player.health = G.player.maxHealth; G.ui.toast('Champagne on the house. 🍾 Full health', 2); } },
         { x: 34, z: -8.6, r: 1.4, name: 'Booth 1 – order champagne (free)', act: () => { G.ui.toast('Bottle service is on its way. 🍾', 2); } },
-        ...[40, 46, 52].map((bx, i) => ({ x: bx, z: -8.6, r: 1.4, name: `Booth ${i + 2} – private dance (free)`, act: () => this._privateDance() })),
+        ...[40, 46, 52].map((bx, i) => ({ x: bx, z: -8.6, r: 1.4, name: `Booth ${i + 2} – private dance (free)`, act: () => this._privateDance(bx) })),
         { x: 35, z: 3.6, r: 1.4, name: 'Hot tub – relax (refills stamina)', act: () => { G.player.stamina = 100; G.ui.toast('Bubbles, music, neon. Stamina refilled.', 2); } });
       entry = { x: 0, z: 7, h: Math.PI };
     }
@@ -355,13 +400,41 @@ export class Clubs {
     if (E.ageOK) enterVip();
     else G.menus.confirm('The VIP lounge is an 18+ area. Confirm that you are 18 or older to enter.', () => { E.ageOK = true; G.save(); enterVip(); }, '18+ Age Check');
   }
-  _privateDance() {
-    const G = this.G;
-    
-    const f = document.getElementById('fade');
-    f.textContent = 'A private dance in a curtained booth…';
-    f.classList.add('show');
-    setTimeout(() => { f.classList.remove('show'); G.ui.toast('That was something.', 2); }, 3500);
+  // Private dance in a VIP booth, shown as a short scene: the player sits on the booth couch, a dancer
+  // performs a slow, flirty routine in front of them (fully clothed, no contact), the camera circles.
+  _privateDance(bx = 46) {
+    const G = this.G, c = this.active;
+    if (this.pd || !c) return;
+    if (!this.pdDancer) { this.pdDancer = makeDancer(true); c.scene.add(this.pdDancer.root); }
+    const d = this.pdDancer; d.root.visible = true;
+    if (!this.pdLight) { this.pdLight = new THREE.PointLight(0xff9ac8, 30, 7, 1.3); c.scene.add(this.pdLight); }
+    this.pdLight.position.set(bx, 3.2, -9.3); this.pdLight.visible = true;
+    const seat = { x: bx, z: -10.75 }, stand = { x: bx, z: -9.85 };
+    d.root.position.set(stand.x, 0, stand.z); d.root.rotation.y = Math.PI;
+    this.pd = { t: 0, bx, seat, stand, line: 0 };
+    const lines = [[0, '"Sit back and relax. Rules are rules — hands to yourself." 😉'], [5, '"Like what you see?" she whispers over her shoulder.'],
+      [10, 'She takes it slow… really slow. 🔥'], [14, '"You\'re blushing," she laughs, leaning in close. 💋'], [19.5, '"Same time next week, VIP?"']];
+    this.pd.lines = lines;
+    G.cinematic = (cam) => {
+      const k = this.pd ? this.pd.t : 22, a = 0.95 - Math.min(1, k / 22) * 1.9;
+      cam.position.set(bx + Math.sin(a) * 2.6, 2.05 + Math.sin(k * 0.3) * 0.12, -10.3 + Math.cos(a) * 2.6);
+      cam.lookAt(bx, 0.95, -10.2);
+    };
+  }
+  _pdUpdate(dt) {
+    const G = this.G, s = this.pd, d = this.pdDancer, P = G.player;
+    s.t += dt;
+    P.pos.set(s.seat.x, 0, s.seat.z); P.facing = 0; P.vel.set(0, 0, 0);
+    P.group.position.set(s.seat.x, -0.35, s.seat.z); P.group.rotation.y = 0;
+    while (s.line < s.lines.length && s.t >= s.lines[s.line][0]) G.ui.toast(s.lines[s.line++][1], 4.5);
+    animPrivate(d, s.t);
+    const skip = s.t > 1 && (G.input.pressed('enter') || G.input.pressed('interact'));
+    if (s.t >= 22 || skip) {
+      this.pd = null; G.cinematic = null; d.root.visible = false; this.pdLight.visible = false;
+      P.pos.set(s.bx, 0, -8.6); P.facing = 0; G.rig.yaw = Math.PI; G.rig.first = true;
+      G.input.pressedSet.delete('enter'); G.input.pressedSet.delete('interact');
+      G.ui.toast('She blows you a kiss and slips back through the curtain.', 3);
+    }
   }
 
   _roam(dt, c) {
@@ -397,6 +470,7 @@ export class Clubs {
     if (!c) return;
     this.t += dt;
     for (const [d, style] of c.dancers) animDancer(d, this.t, style);
+    if (this.pd) this._pdUpdate(dt);
     if (c.style === 'velvet' && this.roamer) this._roam(dt, c);
     c.lights.forEach((o, i) => { o.l.position.x = o.x + Math.sin(this.t * 1.3 + i) * 3; o.l.position.z = o.z + Math.cos(this.t * 1.1 + i) * 3; o.l.intensity = o.base * (1 + Math.sin(this.t * 4 + i * 2) * 0.35); });
     if (c.style === 'velvet' && this.mirrorBall) this.mirrorBall.rotation.y += dt * 0.6;

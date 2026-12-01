@@ -430,6 +430,7 @@ function frame() {
   if (Math.abs(camera.fov - targetFov) > 0.1) { camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 12); camera.updateProjectionMatrix(); }
   rig.dist = game.aiming ? 2.8 : 5.5;
   if (D.active) { droneView.vehicle.h = D.h; rig.update(active ? dt : 0, droneView, input, W); }
+  else if (G.cinematic) G.cinematic(camera, dt);   // scripted camera (e.g. the private dance)
   else rig.update(active ? dt : 0, player, input, W);
   if (!inside) {
     world.update(player.pos.x, player.pos.z, 2);
