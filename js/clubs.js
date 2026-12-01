@@ -189,15 +189,53 @@ export class Clubs {
     // wall sconces along the side walls
     for (const z of [-6, 0, 6]) for (const x of [-12.95, 12.95]) if (!(x > 0 && z > -4.5)) add(new THREE.BoxGeometry(0.06, 0.5, 0.25), glow(0xffa860), x, 2.6, z);
 
-    // VIP room: booths, round stage with gold ring and pole, champagne table, curtains on the end wall
-    for (const x0 of [30, 42]) { solid(x0, x0 + 2, -6, 6, 0.45, velvetMat); add(new THREE.BoxGeometry(0.3, 0.7, 12), velvetMat, x0 === 30 ? 30.15 : 43.85, 0.8, 0); }
-    solid(35.5, 38.5, -1.5, 1.5, 0.4, stageMat);
-    const ring = add(new THREE.TorusGeometry(1.55, 0.04, 6, 40), glow(0xffc83a), 37, 0.4, 0); ring.rotation.x = Math.PI / 2;
-    add(new THREE.CylinderGeometry(0.04, 0.04, 3.6, 10), chrome, 37.6, 0.4 + 1.8, 0);
-    add(new THREE.PlaneGeometry(14, 3.6), L(0xffffff, { map: curtainTex, roughness: 0.9 }), 37, 2, 6.95, Math.PI);
-    add(new THREE.CylinderGeometry(0.5, 0.5, 0.05, 16), tableMat, 34, 0.55, -4.2);
-    add(new THREE.CylinderGeometry(0.18, 0.14, 0.3, 12), chrome, 34, 0.72, -4.2);
-    const vsp = new THREE.SpotLight(0xffe0c0, 120, 8, 0.5, 0.5, 1.2); vsp.position.set(37, 3.9, 0); vsp.target.position.set(37, 0, 0); scene.add(vsp, vsp.target);
+    // ---- VIP lounge (x 30..58, z -12..12): central round stage, end stage, private booths, hot tub, bar ----
+    const goldMat = L(0xc9a227, { roughness: 0.25, metalness: 0.8 }), curtainMat = L(0xffffff, { map: curtainTex, roughness: 0.9, side: THREE.DoubleSide });
+    const spot = (x, y, z, tx, tz, ty = 0.5, c = 0xffd8e8, a = 0.45) => {
+      const sp = new THREE.SpotLight(c, 170, 12, a, 0.5, 1.2); sp.position.set(x, y, z); sp.target.position.set(tx, ty, tz); scene.add(sp, sp.target);
+    };
+    // central round stage with gold rim, two poles and a halo of light
+    add(new THREE.CylinderGeometry(2.6, 2.7, 0.5, 40), stageMat, 44, 0.25, 0); boxes.push({ x0: 41.8, x1: 46.2, z0: -2.2, z1: 2.2, h: 0.5 });
+    const rim = add(new THREE.TorusGeometry(2.65, 0.05, 6, 60), glow(0xffc83a), 44, 0.5, 0); rim.rotation.x = Math.PI / 2;
+    const halo = add(new THREE.TorusGeometry(2.4, 0.05, 6, 60), glow(0xff3a8a), 44, 4.9, 0); halo.rotation.x = Math.PI / 2;
+    for (const z of [-1.2, 1.2]) add(new THREE.CylinderGeometry(0.04, 0.04, 4.4, 10), chrome, 44, 0.5 + 2.2, z);
+    spot(44, 4.9, 4, 44, 0); spot(44, 4.9, -4, 44, 0, 0.5, 0xffe8c0);
+    // end stage on the far wall with its own curtain and footlights
+    solid(54.5, 58, -4.5, 4.5, 0.6, stageMat);
+    add(new THREE.PlaneGeometry(9, 4.3), curtainMat, 57.95, 2.75, 0, -Math.PI / 2);
+    for (let z = -4; z <= 4; z += 1) add(new THREE.SphereGeometry(0.07, 8, 6), glow(0xffe0a0), 54.45, 0.62, z);
+    neon(54.48, -4.5, 54.48, 4.5, 0.6, 0xffc83a);
+    add(new THREE.CylinderGeometry(0.04, 0.04, 4.3, 10), chrome, 56, 0.6 + 2.15, 0);
+    spot(50, 4.9, 0, 56, 0, 0.6);
+    // four private booths along the south wall: U-shaped velvet couch, curtain side panels, table with champagne
+    for (const bx of [34, 40, 46, 52]) {
+      solid(bx - 2, bx + 2, -12, -11.2, 1.1, velvetMat);                                   // back
+      solid(bx - 2, bx - 1.4, -11.2, -9, 0.5, velvetMat); solid(bx + 1.4, bx + 2, -11.2, -9, 0.5, velvetMat); // sides
+      solid(bx - 1.4, bx + 1.4, -11.2, -10.4, 0.45, velvetMat);                            // seat
+      for (const s of [-1, 1]) add(new THREE.PlaneGeometry(1.4, 4.2), curtainMat, bx + s * 2.05, 2.5, -9.7, Math.PI / 2);
+      add(new THREE.CylinderGeometry(0.45, 0.45, 0.05, 16), tableMat, bx, 0.5, -9.4);
+      add(new THREE.CylinderGeometry(0.05, 0.05, 0.48, 8), tableMat, bx, 0.24, -9.4);
+      add(new THREE.CylinderGeometry(0.15, 0.12, 0.26, 12), chrome, bx, 0.66, -9.4);
+      add(new THREE.CylinderGeometry(0.035, 0.035, 0.3, 6), glow(0x3aff9a), bx + 0.05, 0.82, -9.4);
+      add(new THREE.BoxGeometry(3.6, 0.05, 0.05), glow(0xff3a8a), bx, 4.6, -11.95);
+    }
+    // hot tub with glowing water near the entrance side
+    add(new THREE.CylinderGeometry(2, 2.1, 0.7, 32), L(0xe8e0d8, { roughness: 0.3 }), 35, 0.35, 1); boxes.push({ x0: 33.2, x1: 36.8, z0: -0.8, z1: 2.8, h: 0.7 });
+    add(new THREE.CylinderGeometry(1.8, 1.8, 0.05, 32), new THREE.MeshBasicMaterial({ color: 0x3ac8ff, toneMapped: false, transparent: true, opacity: 0.85 }), 35, 0.62, 1);
+    const tubLight = new THREE.PointLight(0x3ac8ff, 25, 8, 1.5); tubLight.position.set(35, 1, 1); scene.add(tubLight);
+    // bar along the north wall with bottle shelves
+    solid(39, 51, 10.4, 12, 1.1, L(0x2a1410, { roughness: 0.5 }));
+    add(new THREE.BoxGeometry(12.2, 0.06, 1.8), goldMat, 45, 1.13, 11.2);
+    neon(39, 10.38, 51, 10.38, 0.15, 0xffc83a);
+    for (let i = 0; i < 18; i++) add(new THREE.CylinderGeometry(0.05, 0.06, 0.32, 6), glow([0x3aff9a, 0xffb040, 0xff4060, 0x60b0ff][i % 4]), 39.5 + i * 0.65, 1.75, 11.85);
+    // lounge sofas facing the round stage
+    for (const [x, z, ry] of [[38, 6, 0], [50, 6, 0], [38, -5.5, Math.PI], [50, -5.5, Math.PI]]) {
+      solid(x - 1.6, x + 1.6, z - 0.5, z + 0.5, 0.45, velvetMat);
+      add(new THREE.BoxGeometry(3.2, 0.6, 0.25), velvetMat, x, 0.75, z + (ry ? -0.5 : 0.5));
+    }
+    // gold pillars and a mirror wall section to make the room feel bigger
+    for (const [x, z] of [[38, -9], [50, -9], [38, 9], [50, 9]]) add(new THREE.CylinderGeometry(0.25, 0.25, 5, 16), goldMat, x, 2.5, z);
+    add(new THREE.PlaneGeometry(6, 3), L(0xb0b8c8, { roughness: 0.05, metalness: 1 }), 30.05, 2.5, -5, Math.PI / 2);
   }
 
   _mirrorBall(scene, x, y, z) {
@@ -232,7 +270,7 @@ export class Clubs {
       entry = { x: 0, z: 9, h: Math.PI };
     } else {
       style = 'velvet';
-      const main = { x0: -13, x1: 13, z0: -10, z1: 10, h: 5 }, vip = { x0: 30, x1: 44, z0: -7, z1: 7, h: 4 };
+      const main = { x0: -13, x1: 13, z0: -10, z1: 10, h: 5 }, vip = { x0: 30, x1: 58, z0: -12, z1: 12, h: 5 };
       rooms = [main, vip];
       this._velvetDecor(scene, boxes, main, vip);
       const s = sign('THE VELVET ROOM', '#ff4d6d', 8); s.position.set(0, 4.25, -9.9); scene.add(s);
@@ -251,18 +289,23 @@ export class Clubs {
       const roam = makeDancer(true); roam.root.position.set(-9, 0, -3); scene.add(roam.root);
       this.roamer = { d: roam, home: { x: -9, z: -3 }, state: 'idle', t: 20 + Math.random() * 25 };
       for (let i = 0; i < 6; i++) { const d = makeDancer(false); d.root.position.set(-9 + i * 3.5, 0, 4 + (i % 2) * 2); d.root.rotation.y = Math.PI; scene.add(d.root); dancers.push([d, 'club']); }
-      for (const [x, z] of [[37, 0], [31.2, -3]]) { const d = makeDancer(true); d.root.position.set(x, x > 33 ? 0.4 : 0.9, z); scene.add(d.root); dancers.push([d, 'stage']); }
-      const vs = sign('VIP LOUNGE', '#ffd700', 5); vs.position.set(37, 3.1, -6.9); scene.add(vs);
+      // VIP dancers: two on the round stage, one on the end stage, one by the hot tub; guests at the bar
+      for (const [x, y, z] of [[44, 0.5, -0.6], [44, 0.5, 0.6], [55.6, 0.6, -1.2], [32, 0, 4.5]]) { const d = makeDancer(true); d.root.position.set(x, y, z); d.root.rotation.y = Math.random() * 6; scene.add(d.root); dancers.push([d, 'stage']); }
+      for (const x of [41, 45, 49]) { const d = makeDancer(false); d.root.position.set(x, 0, 9.6); d.root.rotation.y = 0; scene.add(d.root); dancers.push([d, 'club']); }
+      const vs = sign('VIP LOUNGE', '#ffd700', 6); vs.position.set(57.9, 4.15, 0); vs.rotation.y = -Math.PI / 2; scene.add(vs);
+      const vs2 = sign('VIP · 18+', '#ffd700', 4); vs2.position.set(44, 3.9, 11.9); vs2.rotation.y = Math.PI; scene.add(vs2);
       // moody coloured fill lights (they drift and pulse in update); stage spotlights are static
       for (const [c, x, z, b] of [[0xff3a8a, -8, -2, 35], [0x8a3aff, 8, -2, 35], [0xffa040, 0, 6, 25]]) addLight(c, x, z, 4.5, b);
-      for (const [c, x, z, b] of [[0xff2a60, 34, 0, 25], [0xffc040, 40, 0, 22]]) addLight(c, x, z, 3.5, b);
+      for (const [c, x, z, b] of [[0xff2a60, 36, -6, 30], [0xffc040, 44, 6, 28], [0xa040ff, 52, -6, 30], [0xff6aa0, 52, 6, 25]]) addLight(c, x, z, 4.4, b);
       this.mirrorBall = this._mirrorBall(scene, 0, 4.3, 0);
       spots.push({ x: 0, z: 8.5, r: 1.6, name: 'Exit', act: () => this.exit() },
         { x: 9.3, z: 1, r: 1.6, name: 'Bar – free drink (+25 health)', act: () => this._drink() },
         { x: -11.5, z: -7, r: 1.8, name: 'VIP lounge (18+)', act: () => this._vipDoor() },
-        { x: 33.5, z: 5.5, r: 1.6, name: 'Back to the main room', act: () => this._tp(rooms[0], -10.5, -7, Math.PI / 2) },
-        { x: 34, z: -5, r: 1.6, name: 'Order champagne (free)', act: () => { G.ui.toast('Bottle service is on its way. 🍾', 2); } },
-        { x: 41, z: -4.5, r: 1.6, name: 'Private dance (free)', act: () => this._privateDance() });
+        { x: 31.5, z: 10.5, r: 1.6, name: 'Back to the main room', act: () => this._tp(rooms[0], -10.5, -7, Math.PI / 2) },
+        { x: 45, z: 9.6, r: 2, name: 'VIP bar – free champagne', act: () => { G.player.health = G.player.maxHealth; G.ui.toast('Champagne on the house. 🍾 Full health', 2); } },
+        { x: 34, z: -8.6, r: 1.4, name: 'Booth 1 – order champagne (free)', act: () => { G.ui.toast('Bottle service is on its way. 🍾', 2); } },
+        ...[40, 46, 52].map((bx, i) => ({ x: bx, z: -8.6, r: 1.4, name: `Booth ${i + 2} – private dance (free)`, act: () => this._privateDance() })),
+        { x: 35, z: 3.6, r: 1.4, name: 'Hot tub – relax (refills stamina)', act: () => { G.player.stamina = 100; G.ui.toast('Bubbles, music, neon. Stamina refilled.', 2); } });
       entry = { x: 0, z: 7, h: Math.PI };
     }
     return { scene, room: new Room(rooms, boxes), rooms, spots, dancers, lights, tiles, entry, style };
@@ -305,7 +348,7 @@ export class Clubs {
     const G = this.G, E = G.economy;
     const enterVip = () => {
       const owner = !!E.owned[this.place.id];
-      const go = () => this._tp(this.active.rooms[1], 33.5, 3.5, -Math.PI / 2);
+      const go = () => this._tp(this.active.rooms[1], 32.5, 8.5, -Math.PI / 2);
       if (owner) { G.ui.toast('Welcome back, boss.', 1.5); go(); }
       else go(); // VIP entry is free for now
     };
