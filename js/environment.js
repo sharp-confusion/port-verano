@@ -110,6 +110,7 @@ export class Environment {
     this.sun.intensity = (0.2 + 1.6 * day) * (1 - 0.5 * this.rain - 0.35 * this.fogAmt);
     this.hemi.intensity = (0.3 + 0.6 * day) * (1 - 0.25 * overcast);
     this.world.setNight(1 - day);
+    this.world.setWet?.(this.rain);
 
     // sky dome follows the camera; horizon = fog colour so distant buildings fade into the haze
     const U = this.skyU;

@@ -325,6 +325,25 @@ G.launchDrone = () => {
 const clock = new THREE.Clock();
 let lightT = 0, lastCtx = '', lastHour = -1;
 
+// muzzle flash: one shared point light, flashed for a few frames at the gun
+const muzzleLight = new THREE.PointLight(0xffc070, 0, 16, 1.6); scene.add(muzzleLight);
+let flashT = 0;
+G.muzzleFlash = p => { muzzleLight.position.set(p.x, p.y + 0.1, p.z); flashT = 0.05; };
+// headlights on the player's car at night
+const headlight = new THREE.SpotLight(0xfff2d6, 0, 55, 0.55, 0.55, 1.1);
+scene.add(headlight, headlight.target);
+function updateCarLights(dt, inside) {
+  flashT -= dt;
+  muzzleLight.intensity = flashT > 0 ? 90 : 0;
+  const v = player.vehicle, night = world.night || 0;
+  if (v && !inside && night > 0.3 && v.type !== 'plane' && v.type !== 'heli' && v.state === 'ok') {
+    const fx = Math.sin(v.h), fz = Math.cos(v.h), L = v.spec.len / 2;
+    headlight.position.set(v.pos.x + fx * L, (v.pos.y || 0) + 1, v.pos.z + fz * L);
+    headlight.target.position.set(v.pos.x + fx * (L + 22), 0, v.pos.z + fz * (L + 22));
+    headlight.intensity = 260 * Math.min(1, (night - 0.3) * 3);
+  } else headlight.intensity = 0;
+}
+
 function frame() {
   requestAnimationFrame(frame);
   const dt = Math.min(clock.getDelta(), 0.05);
@@ -429,12 +448,15 @@ function frame() {
   game.objective = police.level ? 'objWanted' : economy.cargoCount() ? 'objCargo' : 'objM3';
 
   // camera: over-the-shoulder when aiming, scope zoom for the sniper
-  const targetFov = game.aiming ? (combat.weapon.scope ? 15 : 50) : 65;
+  // field of view widens with speed for a stronger sense of motion
+  const spdFov = player.vehicle ? Math.min(1, Math.abs(player.vehicle.speed || player.vehicle.fwd || 0) / 40) * 12 : 0;
+  const targetFov = game.aiming ? (combat.weapon.scope ? 15 : 50) : 65 + spdFov;
   if (Math.abs(camera.fov - targetFov) > 0.1) { camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 12); camera.updateProjectionMatrix(); }
   rig.dist = game.aiming ? 2.8 : 5.5;
   if (D.active) { droneView.vehicle.h = D.h; rig.update(active ? dt : 0, droneView, input, W); }
   else if (G.cinematic) G.cinematic(camera, dt);   // scripted camera (e.g. the private dance)
   else rig.update(active ? dt : 0, player, input, W);
+  updateCarLights(dt, inside);
   if (!inside) {
     world.update(player.pos.x, player.pos.z, 2);
     env.update(active ? dt : 0, player.pos, camera.position);

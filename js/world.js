@@ -3,7 +3,7 @@
 // player moves. Each chunk = 1 ground plane + up to 4 building InstancedMeshes + 2 tree InstancedMeshes.
 import * as THREE from 'three';
 import { rng, hash2, clamp } from './utils.js';
-import { BLOCK, CHUNK, CHUNK_RANGE, LAND, ROAD_END_Z, district, roadHalf, drawCity, inAirportCore, isSignalized, lightState } from './citymap.js';
+import { BLOCK, CHUNK, CHUNK_RANGE, LAND, ROAD_END_Z, district, roadHalf, drawCity, inAirportCore, isSignalized, lightState, vRoad, hRoad } from './citymap.js';
 import { STOREFRONTS } from './data.js';
 
 const LIGHT_COL = { g: 0x22ff66, y: 0xffcc00, r: 0xff2a2a };
@@ -151,13 +151,24 @@ function genData(cx, cz) {
       { x: x - hv, z: z + hh, kx, kz, axis: 'h' }, { x: x + hv, z: z - hh, kx, kz, axis: 'h' });
   }
 
+  // street lamps on both curbs every 40 m (halfway between intersections), arm pointing over the road
+  const lamps = [];
+  for (let i = 0; i < 2; i++) {
+    const kx = cx * 2 + i, rh = roadHalf(kx) + 0.7;
+    for (let z = cz * 2 * BLOCK + 20; z < (cz * 2 + 2) * BLOCK; z += 40)
+      if (vRoad(kx, z)) for (const s of [-1, 1]) lamps.push({ x: kx * BLOCK + s * rh, z, dx: -s, dz: 0 });
+    const kz = cz * 2 + i, rhz = roadHalf(kz) + 0.7;
+    for (let x = cx * 2 * BLOCK + 20; x < (cx * 2 + 2) * BLOCK; x += 40)
+      if (hRoad(kz, x)) for (const s of [-1, 1]) lamps.push({ x, z: kz * BLOCK + s * rhz, dx: 0, dz: -s });
+  }
+
   const colliders = boxes.map(b => ({ x0: b.x - b.w / 2, x1: b.x + b.w / 2, z0: b.z - b.d / 2, z1: b.z + b.d / 2, h: b.h }));
   for (const t of trees) {
     const hw = t.type === 'cactus' ? 0.4 : 0.3;
     colliders.push({ x0: t.x - hw, x1: t.x + hw, z0: t.z - hw, z1: t.z + hw, h: 6 });
   }
   for (const s of signals) colliders.push({ x0: s.x - 0.2, x1: s.x + 0.2, z0: s.z - 0.2, z1: s.z + 0.2, h: 6 });
-  return { boxes, trees, colliders, signals };
+  return { boxes, trees, colliders, signals, lamps };
 }
 
 export class World {
@@ -199,6 +210,16 @@ export class World {
     this.headGeo = new THREE.BoxGeometry(0.5, 1.3, 0.5).translate(0, 0.65, 0);
     this.headMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
     this._m = new THREE.Matrix4(); this._c = new THREE.Color();
+    // street lamps
+    this.lampHeadGeo = new THREE.BoxGeometry(0.7, 0.18, 0.4);
+    this.lampMat = new THREE.MeshBasicMaterial({ color: 0x555555, toneMapped: false });
+    const pc = document.createElement('canvas'); pc.width = pc.height = 64;
+    const pg = pc.getContext('2d'), gr = pg.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(255,214,150,1)'); gr.addColorStop(0.5, 'rgba(255,200,130,0.35)'); gr.addColorStop(1, 'rgba(255,190,120,0)');
+    pg.fillStyle = gr; pg.fillRect(0, 0, 64, 64);
+    this.lampPoolGeo = new THREE.PlaneGeometry(11, 11).rotateX(-Math.PI / 2);
+    this.lampPoolMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(pc), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -3 });
+    this.lampPoolMat.visible = false;
   }
 
   key(cx, cz) { return cx + ',' + cz; }
@@ -210,7 +231,21 @@ export class World {
     return d;
   }
 
-  setNight(n) { this.boxMat.emissiveIntensity = n * 1.1; }
+  // rain soaks the ground: darker, slightly bluish asphalt and pavement
+  setWet(w) {
+    if (Math.abs((this.wet || 0) - w) < 0.01) return;
+    this.wet = w;
+    for (const ch of this.chunks.values()) this._wetGround(ch.ground);
+  }
+  _wetGround(g) { const w = this.wet || 0; g.material.color.setRGB(1 - 0.42 * w, 1 - 0.4 * w, 1 - 0.33 * w); }
+
+  setNight(n) {
+    this.night = n;
+    this.boxMat.emissiveIntensity = n * 1.1;
+    this.lampMat.color.setRGB(0.35 + n * 0.65, 0.33 + n * 0.5, 0.3 + n * 0.25);   // grey glass by day, warm glow at night
+    this.lampPoolMat.opacity = Math.max(0, n - 0.25) * 0.55;
+    this.lampPoolMat.visible = n > 0.27;
+  }
 
   setQuality(q) {
     this.q = q;
@@ -258,6 +293,7 @@ export class World {
     const ground = new THREE.Mesh(this.groundGeo, new THREE.MeshLambertMaterial({ map: tex }));
     ground.position.set(x0 + CHUNK / 2, 0, z0 + CHUNK / 2);
     ground.receiveShadow = q.shadows;
+    this._wetGround(ground);
     grp.add(ground);
 
     const kinds = { tall: [], mid: [], low: [], plain: [] };
@@ -307,6 +343,23 @@ export class World {
       });
       heads.userData.states = new Array(n).fill('');
       for (const m of [poles, heads]) { m.computeBoundingSphere(); grp.add(m); meshes.push(m); }
+    }
+    // street lamps: pole + arm + head (glows at night) + a soft pool of light on the pavement
+    if (d.lamps.length) {
+      const n = d.lamps.length;
+      const poles = new THREE.InstancedMesh(this.geos.plain, this.plainMat, n * 2);
+      const lheads = new THREE.InstancedMesh(this.lampHeadGeo, this.lampMat, n);
+      const pools = new THREE.InstancedMesh(this.lampPoolGeo, this.lampPoolMat, n);
+      d.lamps.forEach((l, i) => {
+        this._m.makeScale(0.16, 6.2, 0.16); this._m.setPosition(l.x, 0, l.z);
+        poles.setMatrixAt(i * 2, this._m); poles.setColorAt(i * 2, this._c.setHex(0x2e3236));
+        const ax = l.x + l.dx * 0.8, az = l.z + l.dz * 0.8;
+        this._m.makeScale(Math.abs(l.dx) * 1.6 + 0.1, 0.1, Math.abs(l.dz) * 1.6 + 0.1); this._m.setPosition(ax, 6.1, az);
+        poles.setMatrixAt(i * 2 + 1, this._m); poles.setColorAt(i * 2 + 1, this._c.setHex(0x2e3236));
+        this._m.makeTranslation(l.x + l.dx * 1.5, 5.95, l.z + l.dz * 1.5); lheads.setMatrixAt(i, this._m);
+        this._m.makeTranslation(l.x + l.dx * 1.5, 0.04, l.z + l.dz * 1.5); pools.setMatrixAt(i, this._m);
+      });
+      for (const m of [poles, lheads, pools]) { m.computeBoundingSphere(); grp.add(m); meshes.push(m); }
     }
     this.scene.add(grp);
     return { cx, cz, grp, trees, meshes, ground, tex, heads, signals: d.signals };

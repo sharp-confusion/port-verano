@@ -172,6 +172,7 @@ export class Vehicle {
     }
     const fx = Math.sin(this.h), fz = Math.cos(this.h), rx = -fz, rz = fx;
     let vf = this.vx * fx + this.vz * fz, vs = this.vx * rx + this.vz * rz;
+    const vf0 = vf;
     if (c.throttle > 0) {
       if (vf < -0.5) vf += s.brake * c.throttle * dt;
       else if (vf < s.max) vf += s.accel * c.throttle * (1 - 0.55 * vf / s.max) * dt;
@@ -190,6 +191,8 @@ export class Vehicle {
     this.slip = Math.abs(vs);
     // Velocity stays in the old frame; heading turns below → next frame the difference becomes lateral slip (drift).
     this.vx = fx * vf + rx * vs; this.vz = fz * vf + rz * vs;
+    // smoothed longitudinal acceleration for body pitch (nose dives under braking, squats under throttle)
+    if (dt > 0) this.accelS = (this.accelS || 0) + ((vf - vf0) / dt - (this.accelS || 0)) * (1 - Math.exp(-6 * dt));
     const sp = Math.abs(vf);
     this.steer += (c.steer - this.steer) * (1 - Math.exp(-8 * dt));
     const steerF = clamp(sp / 4, 0, 1) * (1 - 0.5 * clamp(sp / s.max, 0, 1));
@@ -212,8 +215,13 @@ export class Vehicle {
     this.pos.y = this.y || 0;
     this.group.position.set(this.pos.x, this.pos.y, this.pos.z);
     this.group.rotation.y = this.h;
-    this.mesh.rotation.x = this.air ? clamp(-this.vy * 0.03, -0.5, 0.5) : (this.y > 0 ? -0.23 : 0);
+    // suspension feel: pitch with acceleration, body roll in corners (heavier vehicles lean more), springy settle
+    const soft = this.type === 'moto' ? 0 : clamp(0.7 + (this.spec.mass || 1) * 0.3, 0.8, 1.6);
+    const pitch = clamp(-(this.accelS || 0) * 0.0045 * soft, -0.07, 0.07);
+    this.mesh.rotation.x = this.air ? clamp(-this.vy * 0.03, -0.5, 0.5) : (this.y > 0 ? -0.23 : pitch);
     const sf = clamp(Math.abs(this.speed) / 12, 0, 1);
-    this.mesh.rotation.z = this.type === 'moto' ? this.steer * sf * 0.45 : -this.steer * sf * 0.04;
+    const rollT = this.type === 'moto' ? this.steer * sf * 0.45 : -this.steer * sf * 0.075 * soft;
+    this.rollS = (this.rollS || 0) + (rollT - (this.rollS || 0)) * Math.min(1, dt * 7);
+    this.mesh.rotation.z = this.rollS;
   }
 }

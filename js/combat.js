@@ -193,6 +193,7 @@ export class Combat {
     G.rig.pitch = Math.max(-0.35, G.rig.pitch - w.recoil);
     this.bloom = Math.min(1, this.bloom + w.recoil * 3);
     G.audio.gunshot(0, w.pellets || w.dmg > 100);
+    G.muzzleFlash?.(muzzle);
     G.peds.noise(P.pos, 45, 'gunshot', 'player');
     G.police.crime(4, P.pos);
   }
@@ -291,6 +292,7 @@ export class Combat {
   npcShoot(shooter, w, accuracy) {
     const G = this.G, P = G.player;
     const from = shooter.pos.y > 3 ? shooter.pos.clone() : new THREE.Vector3(shooter.pos.x, 1.45, shooter.pos.z);
+    if (Math.hypot(from.x - P.pos.x, from.z - P.pos.z) < 60) G.muzzleFlash?.(from);
     const tp = P.vehicle ? P.vehicle.pos : P.pos;
     const to = new THREE.Vector3(tp.x, (P.vehicle ? 0.9 : tp.y + 1.2), tp.z);
     const dist = from.distanceTo(to);
