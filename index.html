@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#05070d">
 <title>Port Verano</title>
 <link rel="stylesheet" href="style.css">
-<script type="importmap">{ "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js", "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/" } }</script>
+<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three/addons/" } }</script>
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -25,7 +25,7 @@
     var show = function (msg) { var p = document.getElementById('loadErr'); if (p && !document.getElementById('loading').classList.contains('hidden')) p.textContent += msg + '\n'; };
     addEventListener('error', function (e) { show('Error: ' + (e.message || (e.target && (e.target.src || e.target.href)) || 'unknown')); }, true);
     addEventListener('unhandledrejection', function (e) { show('Error: ' + (e.reason && e.reason.message || e.reason)); });
-    setTimeout(function () { if (!window.__pv) show('The game scripts did not load. Check that the server is running and that unpkg.com (Three.js) is reachable, then reload.'); }, 15000);
+    setTimeout(function () { if (!window.__pv) show('The game scripts did not load. Check that serve.ps1 is running in the game folder, then reload with Ctrl+F5.'); }, 15000);
   })();
 </script>
 
