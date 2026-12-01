@@ -6,12 +6,41 @@ import { fmt } from './menus.js';
 const SKIN = [0xf1c9a5, 0xd9a37a, 0xa86b45, 0x6b4228];
 const pick = a => a[(Math.random() * a.length) | 0];
 
+// small canvas textures for outfits (cached)
+let _seq = null;
+function sequinTex() {
+  if (_seq) return _seq;
+  const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d');
+  for (let y = 0; y < 32; y += 4) for (let x = 0; x < 32; x += 4) { const v = 150 + Math.random() * 105 | 0; g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(x + ((y / 4) % 2) * 2, y, 3, 3); }
+  _seq = new THREE.CanvasTexture(c); _seq.wrapS = _seq.wrapT = THREE.RepeatWrapping; _seq.repeat.set(2, 2); _seq.colorSpace = THREE.SRGBColorSpace;
+  return _seq;
+}
+const _net = {};
+function fishnetTex(skinHex) { // skin with a dark diamond net over it (stockings)
+  if (_net[skinHex]) return _net[skinHex];
+  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+  g.fillStyle = '#' + skinHex.toString(16).padStart(6, '0'); g.fillRect(0, 0, 64, 64);
+  g.strokeStyle = 'rgba(15,10,12,0.85)'; g.lineWidth = 2;
+  for (let i = -64; i < 128; i += 10) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i + 64, 64); g.stroke(); g.beginPath(); g.moveTo(i + 64, 0); g.lineTo(i, 64); g.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 3); t.colorSpace = THREE.SRGBColorSpace;
+  return (_net[skinHex] = t);
+}
+
 // Low-poly dancer with pivots for animation. revealing = two-piece outfit with bare arms/legs/midriff + heels.
 function makeDancer(revealing) {
   const root = new THREE.Group(), body = new THREE.Group(), torso = new THREE.Group();
   root.add(body); body.position.y = 0.88; body.add(torso);
   const M = c => new THREE.MeshLambertMaterial({ color: c });
-  const skin = M(pick(SKIN)), outfit = M(revealing ? pick([0xd4145a, 0x111111, 0xc9a227, 0x7b2cbf, 0xe0e0e0]) : pick([0xc0392b, 0x2980b9, 0x27ae60, 0xf39c12, 0x8e44ad, 0xecf0f1]));
+  const skinCol = pick(SKIN), skin = M(skinCol);
+  // dancer outfits: matte, sequined (sparkly metallic), or latex-look (high gloss); optional fishnet stockings
+  let outfit;
+  if (revealing) {
+    const kind = pick(['matte', 'sequin', 'sequin', 'latex', 'latex']);
+    if (kind === 'sequin') outfit = new THREE.MeshStandardMaterial({ color: pick([0xc9a227, 0xd4145a, 0xb0b8c8, 0x7b2cbf]), metalness: 0.85, roughness: 0.25, emissive: 0x221018, map: sequinTex(), flatShading: true });
+    else if (kind === 'latex') outfit = new THREE.MeshStandardMaterial({ color: pick([0x0a0a0a, 0x8a0018, 0x1a0030]), metalness: 0.1, roughness: 0.08 });
+    else outfit = M(pick([0xd4145a, 0x111111, 0xc9a227, 0x7b2cbf, 0xe0e0e0]));
+  } else outfit = M(pick([0xc0392b, 0x2980b9, 0x27ae60, 0xf39c12, 0x8e44ad, 0xecf0f1]));
+  const legMat = revealing && Math.random() < 0.45 ? new THREE.MeshLambertMaterial({ color: 0xffffff, map: fishnetTex(skinCol) }) : null;
   const pants = revealing ? outfit : M(pick([0x2b2b33, 0x34495e, 0x1f3a5f])), hair = M(pick([0x1a1a1a, 0x7a5230, 0xd8b45a, 0x8b1a1a]));
   const box = (w, h, d, m, x, y, z, p) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); p.add(o); return o; };
   if (revealing) {
@@ -24,7 +53,7 @@ function makeDancer(revealing) {
   box(0.3, revealing ? 0.55 : 0.1, 0.12, hair, 0, revealing ? 0.72 : 0.99, -0.12, torso);
   const limb = (x, y, leg, parent) => {
     const pv = new THREE.Group(); pv.position.set(x, y, 0); parent.add(pv);
-    if (leg) { box(0.17, 0.82, 0.19, revealing ? skin : pants, 0, -0.41, 0, pv); box(0.16, 0.12, 0.26, revealing ? outfit : M(0x151515), 0, -0.84, 0.04, pv); }
+    if (leg) { box(0.17, 0.82, 0.19, revealing ? (legMat || skin) : pants, 0, -0.41, 0, pv); box(0.16, 0.12, 0.26, revealing ? outfit : M(0x151515), 0, -0.84, 0.04, pv); }
     else box(0.13, 0.6, 0.15, revealing ? skin : outfit, 0, -0.3, 0, pv);
     return pv;
   };
@@ -60,49 +89,63 @@ function animDancer(d, t, style) {
   }
 }
 
-// Private-dance routine (k = seconds since start, 22 s total). Suggestive club dancing, no contact:
-// body rolls facing the seat, a turn with a look back, a slow dip, leaning on the couch back, a spin and a pose.
+// Private-dance routine, k = seconds (30 s). Suggestive club dancing, fully clothed, no contact:
+// walk-in from the curtain, slow body rolls with eye contact, hair flip, turn with a look back, slow dip,
+// leaning on the couch back, hip circles, spin and a final pose.
 const ease = x => x * x * (3 - 2 * x), seg = (k, a, b) => Math.max(0, Math.min(1, (k - a) / (b - a)));
 function animPrivate(d, k) {
-  const sway = Math.sin(k * 1.5), roll = Math.sin(k * 3);
-  const base = Math.PI; // facing the seat (seat is at -z from the dancer)
-  // reset
+  const sway = Math.sin(k * 1.4), roll = Math.sin(k * 2.8);
   d.body.position.set(sway * 0.12, 0.88, 0); d.body.rotation.set(0, 0, sway * 0.22);
   d.torso.rotation.set(roll * 0.12, 0, -sway * 0.15);
   d.legL.rotation.set(0, 0, 0); d.legR.rotation.set(0, 0, 0);
   d.armL.rotation.set(0, 0, 0); d.armR.rotation.set(0, 0, 0);
   let turn = 0;
-  if (k < 5) {                                   // 1) facing you: body roll, hands slide from overhead down the sides
-    const h = 1 - ease(seg(k, 0.5, 4.5));
+  if (k < 3.5) {                                  // walk in, one foot in front of the other, hips swinging
+    const w = Math.sin(k * 5);
+    d.legL.rotation.x = w * 0.45; d.legR.rotation.x = -w * 0.45;
+    d.body.rotation.z = w * 0.18; d.body.position.x = w * 0.06;
+    d.armL.rotation.z = -0.25; d.armR.rotation.z = 0.25; d.armL.rotation.x = -w * 0.3; d.armR.rotation.x = w * 0.3;
+    turn = -Math.PI / 2 * (1 - ease(seg(k, 2.6, 3.5)));          // walks in sideways, turns to face you
+  } else if (k < 8.5) {                           // slow body roll, hands sliding down from overhead, holding eye contact
+    const h = 1 - ease(seg(k, 3.8, 8));
     d.armL.rotation.z = -0.3 - h * 2.4; d.armR.rotation.z = 0.3 + h * 2.4;
-    d.torso.rotation.x = 0.1 + roll * 0.18;
-  } else if (k < 9.5) {                          // 2) turn around, hips sway, look back over the shoulder
-    turn = Math.PI * ease(seg(k, 5, 6));
-    d.body.position.x = sway * 0.18; d.body.rotation.z = sway * 0.3;
-    d.torso.rotation.y = 0.7 * ease(seg(k, 6, 7)) * (1 - ease(seg(k, 8.8, 9.5)));
+    d.torso.rotation.x = 0.1 + roll * 0.2;
+    d.body.position.y = 0.88 - Math.abs(roll) * 0.06;
+  } else if (k < 10) {                            // hair flip: snap forward, then back
+    const f = seg(k, 8.5, 10);
+    d.torso.rotation.x = Math.sin(f * Math.PI * 2) * 0.55;
+    d.armL.rotation.z = -2.6; d.armR.rotation.z = 2.6;
+  } else if (k < 15) {                            // turn around, hips sway, look back over the shoulder
+    turn = Math.PI * ease(seg(k, 10, 11)) - Math.PI * ease(seg(k, 14.3, 15));
+    d.body.position.x = sway * 0.2; d.body.rotation.z = sway * 0.32;
+    d.torso.rotation.y = 0.75 * ease(seg(k, 11, 12)) * (1 - ease(seg(k, 13.8, 14.3)));
     d.armL.rotation.z = -0.5; d.armR.rotation.z = 2.6 + sway * 0.2;
-    turn -= Math.PI * ease(seg(k, 8.8, 9.5));
-  } else if (k < 13.5) {                         // 3) slow dip down and back up, hands on knees
-    const dip = Math.sin(Math.PI * seg(k, 9.5, 13.5));
+  } else if (k < 19.5) {                          // slow dip down and back up
+    const dip = Math.sin(Math.PI * seg(k, 15, 19.5));
     d.body.position.y = 0.88 - dip * 0.42;
     d.legL.rotation.x = -dip * 0.9; d.legR.rotation.x = -dip * 0.9;
     d.legL.rotation.z = -dip * 0.35; d.legR.rotation.z = dip * 0.35;
     d.torso.rotation.x = dip * 0.45;
     d.armL.rotation.x = -dip * 1.1; d.armR.rotation.x = -dip * 1.1;
-  } else if (k < 18.5) {                         // 4) lean in, hands on the couch back either side, slow sway
-    const lean = ease(seg(k, 13.5, 14.5)) * (1 - ease(seg(k, 17.8, 18.5)));
+  } else if (k < 25) {                            // lean in, hands on the couch back either side, slow sway
+    const lean = ease(seg(k, 19.5, 20.5)) * (1 - ease(seg(k, 24.3, 25)));
     d.torso.rotation.x = lean * 0.75 + roll * 0.08;
     d.armL.rotation.x = -lean * 1.9; d.armR.rotation.x = -lean * 1.9;
     d.armL.rotation.z = -lean * 0.35; d.armR.rotation.z = lean * 0.35;
     d.body.position.z = -lean * 0.15;
-  } else {                                       // 5) spin, then a hand-on-hip pose
-    turn = Math.PI * 2 * ease(seg(k, 18.5, 20));
-    const pose = ease(seg(k, 20, 20.6));
+  } else if (k < 27.5) {                          // hip circles, hands on hips
+    const a = k * 3.2;
+    d.body.position.x = Math.cos(a) * 0.12; d.body.position.z = Math.sin(a) * 0.08;
+    d.body.rotation.z = Math.cos(a) * 0.25; d.torso.rotation.z = -Math.cos(a) * 0.2;
+    d.armL.rotation.z = -0.9; d.armR.rotation.z = 0.9; d.armL.rotation.x = -0.4; d.armR.rotation.x = -0.4;
+  } else {                                        // spin, then a hand-on-hip pose
+    turn = Math.PI * 2 * ease(seg(k, 27.5, 29));
+    const pose = ease(seg(k, 29, 29.6));
     d.armL.rotation.z = -0.3 - pose * 0.5; d.armL.rotation.x = -pose * 0.4;
     d.armR.rotation.z = 0.3 + pose * 2.5;
     d.body.rotation.z = 0.2 * pose;
   }
-  d.root.rotation.y = base + turn;
+  d.root.rotation.y = Math.PI + turn;   // Math.PI = facing the seat
 }
 
 function sign(text, color, w = 4) {
@@ -349,7 +392,7 @@ export class Clubs {
         { x: 31.5, z: 10.5, r: 1.6, name: 'Back to the main room', act: () => this._tp(rooms[0], -10.5, -7, Math.PI / 2) },
         { x: 45, z: 9.6, r: 2, name: 'VIP bar – free champagne', act: () => { G.player.health = G.player.maxHealth; G.ui.toast('Champagne on the house. 🍾 Full health', 2); } },
         { x: 34, z: -8.6, r: 1.4, name: 'Booth 1 – order champagne (free)', act: () => { G.ui.toast('Bottle service is on its way. 🍾', 2); } },
-        ...[40, 46, 52].map((bx, i) => ({ x: bx, z: -8.6, r: 1.4, name: `Booth ${i + 2} – private dance (free)`, act: () => this._privateDance(bx) })),
+        ...[40, 46, 52].map((bx, i) => ({ x: bx, z: -8.6, r: 1.4, name: bx === 52 ? 'Booth 4 – VIP experience, two dancers (free)' : `Booth ${i + 2} – private dance (free)`, act: () => this._privateDance(bx, bx === 52) })),
         { x: 35, z: 3.6, r: 1.4, name: 'Hot tub – relax (refills stamina)', act: () => { G.player.stamina = 100; G.ui.toast('Bubbles, music, neon. Stamina refilled.', 2); } });
       entry = { x: 0, z: 7, h: Math.PI };
     }
@@ -400,43 +443,73 @@ export class Clubs {
     if (E.ageOK) enterVip();
     else G.menus.confirm('The VIP lounge is an 18+ area. Confirm that you are 18 or older to enter.', () => { E.ageOK = true; G.save(); enterVip(); }, '18+ Age Check');
   }
-  // Private dance in a VIP booth, shown as a short scene: the player sits on the booth couch, a dancer
-  // performs a slow, flirty routine in front of them (fully clothed, no contact), the camera circles.
-  _privateDance(bx = 46) {
+  // Private dance in a VIP booth, shown as a scene: the player sits on the booth couch, the room dims,
+  // a slow track plays, and a dancer performs a choreographed routine (fully clothed, no contact) while the
+  // camera slowly pushes in. duo = the longer "VIP experience" where a second dancer joins for the finale.
+  _privateDance(bx = 46, duo = false) {
     const G = this.G, c = this.active;
     if (this.pd || !c) return;
-    if (!this.pdDancer) { this.pdDancer = makeDancer(true); c.scene.add(this.pdDancer.root); }
-    const d = this.pdDancer; d.root.visible = true;
+    const mk = () => { const d = makeDancer(true); c.scene.add(d.root); return d; };
+    // fresh dancers each time so outfits vary
+    for (const d of this.pdDancers || []) c.scene.remove(d.root);
+    this.pdDancers = duo ? [mk(), mk()] : [mk()];
     if (!this.pdLight) { this.pdLight = new THREE.PointLight(0xff9ac8, 30, 7, 1.3); c.scene.add(this.pdLight); }
     this.pdLight.position.set(bx, 3.2, -9.3); this.pdLight.visible = true;
-    const seat = { x: bx, z: -10.75 }, stand = { x: bx, z: -9.85 };
-    d.root.position.set(stand.x, 0, stand.z); d.root.rotation.y = Math.PI;
-    this.pd = { t: 0, bx, seat, stand, line: 0 };
-    const lines = [[0, '"Sit back and relax. Rules are rules — hands to yourself." 😉'], [5, '"Like what you see?" she whispers over her shoulder.'],
-      [10, 'She takes it slow… really slow. 🔥'], [14, '"You\'re blushing," she laughs, leaning in close. 💋'], [19.5, '"Same time next week, VIP?"']];
-    this.pd.lines = lines;
-    G.cinematic = (cam) => {
-      const k = this.pd ? this.pd.t : 22, a = 0.95 - Math.min(1, k / 22) * 1.9;
-      cam.position.set(bx + Math.sin(a) * 2.6, 2.05 + Math.sin(k * 0.3) * 0.12, -10.3 + Math.cos(a) * 2.6);
-      cam.lookAt(bx, 0.95, -10.2);
+    this.pdAmb = c.scene.children.filter(o => o.isAmbientLight || o.isHemisphereLight).map(l => [l, l.intensity]);
+    const total = duo ? 38 : 30;
+    this.pd = { t: 0, bx, total, duo, seat: { x: bx, z: -10.75 }, line: 0 };
+    this.pd.lines = duo
+      ? [[0.5, 'The lights drop. Someone steps through the curtain…'], [5, '"Eyes on me. Hands on the couch." 😉'], [11, '"Like what you see?" she whispers over her shoulder.'],
+        [16, 'She takes it slow… really slow. 🔥'], [24, 'A second dancer slips in: "Room for one more?" 💋'], [30, 'Two of them, perfectly in sync. You forget to breathe.'], [36, '"VIP treatment. Don\'t tell the others."']]
+      : [[0.5, 'The lights drop. Someone steps through the curtain…'], [5, '"Sit back, relax. Rules are rules — hands to yourself." 😉'], [11, '"Like what you see?" she whispers over her shoulder.'],
+        [16, 'She takes it slow… really slow. 🔥'], [21, '"You\'re blushing," she laughs, leaning in close. 💋'], [28, '"Same time next week, VIP?"']];
+    G.audio.startMusic('sultry');
+    G.cinematic = cam => {
+      const s = this.pd, k = s ? s.t : total, f = ease(Math.min(1, k / total));
+      const a = 0.9 - f * 1.8, r = 3.4 - f * 1.5;
+      cam.position.set(bx + Math.sin(a) * r, 2.25 - f * 0.6 + Math.sin(k * 0.3) * 0.08, -10.3 + Math.cos(a) * r);
+      cam.lookAt(bx, 1.0, -10.1);
     };
   }
   _pdUpdate(dt) {
-    const G = this.G, s = this.pd, d = this.pdDancer, P = G.player;
+    const G = this.G, s = this.pd, P = G.player, [d1, d2] = this.pdDancers;
     s.t += dt;
+    const k = s.t, bx = s.bx;
     P.pos.set(s.seat.x, 0, s.seat.z); P.facing = 0; P.vel.set(0, 0, 0);
     P.group.position.set(s.seat.x, -0.35, s.seat.z); P.group.rotation.y = 0;
-    while (s.line < s.lines.length && s.t >= s.lines[s.line][0]) G.ui.toast(s.lines[s.line++][1], 4.5);
-    animPrivate(d, s.t);
-    const skip = s.t > 1 && (G.input.pressed('enter') || G.input.pressed('interact'));
-    if (s.t >= 22 || skip) {
-      this.pd = null; G.cinematic = null; d.root.visible = false; this.pdLight.visible = false;
-      P.pos.set(s.bx, 0, -8.6); P.facing = 0; G.rig.yaw = Math.PI; G.rig.first = true;
+    while (s.line < s.lines.length && k >= s.lines[s.line][0]) G.ui.toast(s.lines[s.line++][1], 4.5);
+    // dim the room around the booth (eases in and back out)
+    this.dimMul = 1 - 0.7 * ease(Math.min(1, k / 1.5)) * (1 - ease(seg(k, s.total - 1, s.total)));
+    for (const [l, i0] of this.pdAmb) l.intensity = i0 * this.dimMul;
+    // main dancer: walks in from the curtain side, then the routine; in duo mode she loops the middle part
+    let k1 = k;
+    if (s.duo) k1 = k < 25 ? k : k < s.total - 2.5 ? 19.5 + ((k - 25) % 8) : 27.5 + (k - (s.total - 2.5));
+    const walk1 = ease(Math.min(1, k1 / 3.2));
+    const x1 = s.duo ? bx + 0.55 * ease(seg(k, 24, 26)) : bx;
+    d1.root.position.set(bx + 1.9 + (x1 - bx - 1.9) * walk1, 0, -9.85);
+    animPrivate(d1, k1);
+    if (d2) {
+      d2.root.visible = k >= 24;
+      if (k >= 24) {
+        const k2r = k - 24, k2 = k2r < 11.5 ? k2r : 27.5 + (k2r - 11.5);
+        const walk2 = ease(Math.min(1, k2 / 3.2));
+        d2.root.position.set(bx - 1.9 + 1.35 * walk2, 0, -9.85);
+        animPrivate(d2, k2);
+        if (k2 < 3.5) d2.root.rotation.y = Math.PI + Math.PI / 2 * (1 - ease(seg(k2, 2.6, 3.5))); // enters from the other side
+      }
+    }
+    const skip = k > 1 && (G.input.pressed('enter') || G.input.pressed('interact'));
+    if (k >= s.total || skip) {
+      this.pd = null; G.cinematic = null; this.dimMul = 1;
+      for (const [l, i0] of this.pdAmb) l.intensity = i0;
+      for (const d of this.pdDancers) d.root.visible = false;
+      this.pdLight.visible = false;
+      G.audio.startMusic('velvet');
+      P.pos.set(bx, 0, -8.6); P.facing = 0; G.rig.yaw = Math.PI; G.rig.first = true;
       G.input.pressedSet.delete('enter'); G.input.pressedSet.delete('interact');
-      G.ui.toast('She blows you a kiss and slips back through the curtain.', 3);
+      G.ui.toast(s.duo ? 'They blow you a kiss and disappear behind the curtain.' : 'She blows you a kiss and slips back through the curtain.', 3);
     }
   }
-
   _roam(dt, c) {
     const R = this.roamer, d = R.d, P = this.G.player.pos, inMain = c.room.cur === c.rooms[0];
     const walkTo = (x, z, stop) => {
@@ -472,7 +545,7 @@ export class Clubs {
     for (const [d, style] of c.dancers) animDancer(d, this.t, style);
     if (this.pd) this._pdUpdate(dt);
     if (c.style === 'velvet' && this.roamer) this._roam(dt, c);
-    c.lights.forEach((o, i) => { o.l.position.x = o.x + Math.sin(this.t * 1.3 + i) * 3; o.l.position.z = o.z + Math.cos(this.t * 1.1 + i) * 3; o.l.intensity = o.base * (1 + Math.sin(this.t * 4 + i * 2) * 0.35); });
+    c.lights.forEach((o, i) => { o.l.position.x = o.x + Math.sin(this.t * 1.3 + i) * 3; o.l.position.z = o.z + Math.cos(this.t * 1.1 + i) * 3; o.l.intensity = o.base * (this.dimMul ?? 1) * (1 + Math.sin(this.t * 4 + i * 2) * 0.35); });
     if (c.style === 'velvet' && this.mirrorBall) this.mirrorBall.rotation.y += dt * 0.6;
     if (c.tiles && Math.floor(this.t * 4) !== this._beat) {
       this._beat = Math.floor(this.t * 4);

@@ -45,7 +45,7 @@ Progress saves to the browser (localStorage) every 30 s, after purchases and mis
 - **Side activities** (phone → Missions): 3 street races with medals, taxi fares, vigilante levels, armored-truck heist; 6 unique stunt jumps (yellow ramps); 30 golden seashells.
 - **Shops**: 2 gun shops, 2 clothing stores, food stands (heal), pharmacy (first aid, vest, energy drink), Sunline Motors car dealer, respray, garages, hangar.
 - **City**: Meridian Center, Palm Hollow, Ironwake Docks, Coral Strip, airport, Dustline Flats, plus Cedar Ridge (west) and the Northgate skyline in the far north.
-- **Clubs**: entry, drinks, VIP lounge and private dances are free for now; the 18+ VIP lounge is the gold door at the back left of The Velvet Room. Booths 2–4 play a 22-second private dance scene (clothed, no contact; E/F skips).
+- **Clubs**: entry, drinks, VIP lounge and private dances are free for now; the 18+ VIP lounge is the gold door at the back left of The Velvet Room. Booths 2–3 play a 30-second private dance scene, booth 4 a 38-second two-dancer VIP experience (dimmed room, slow track, push-in camera; clothed, no contact; E/F skips). Dancers wear matte, sequined or latex-look outfits, some with fishnet stockings.
 - **Vehicles**: sedan, hatchback, SUV, pickup, muscle car, sports car, taxi, limousine, city bus, van, truck, motorbike, plus police/SWAT/army; buy them at Sunline Motors.
 - **Storefronts**: every shop, casino, club and business has its own building with a lit name sign, awning and shop window.
 - **Police**: crimes need a witness; carjacking is reported only sometimes, parked cars may set off an alarm. Pursuit cars intercept, flank and ram (PIT); cops on foot strafe, flank and spread out.

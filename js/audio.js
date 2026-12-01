@@ -92,8 +92,9 @@ export class GameAudio {
   startMusic(style) {
     if (!this.ctx) return;
     this.stopMusic();
-    const c = this.ctx, bpm = style === 'velvet' ? 96 : style === 'chip' ? 140 : 124, step = 60 / bpm / 4;
-    const roots = style === 'velvet' ? [45, 45, 41, 43] : style === 'chip' ? [48, 45, 41, 43] : [38, 38, 41, 36];
+    const slow = style === 'sultry';   // slow, smoky track for the private dance
+    const c = this.ctx, bpm = slow ? 70 : style === 'velvet' ? 96 : style === 'chip' ? 140 : 124, step = 60 / bpm / 4;
+    const roots = slow ? [41, 39, 36, 38] : style === 'velvet' ? [45, 45, 41, 43] : style === 'chip' ? [48, 45, 41, 43] : [38, 38, 41, 36];
     const out = c.createGain(); out.gain.value = 0.5; out.connect(this.master); this.musicOut = out;
     let next = c.currentTime + 0.1, n = 0;
     const hz = m => 440 * Math.pow(2, (m - 69) / 12);
@@ -106,6 +107,14 @@ export class GameAudio {
     this.musicTimer = setInterval(() => {
       while (next < c.currentTime + 0.2) {
         const s = n % 16, bar = Math.floor(n / 16) % 4, root = roots[bar];
+        if (slow) {
+          if (s === 0 || s === 10) tone('sine', 120, next, 0.7, 0.4, 38);
+          if (s === 4 || s === 12) { const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); src.buffer = this.noise; f.type = 'bandpass'; f.frequency.value = 2500; env(g, next, 0.12, 0.18); src.connect(f); f.connect(g); g.connect(out); src.start(next); src.stop(next + 0.2); }
+          if (s % 4 === 0) tone('triangle', hz(root - 12 + (s === 8 ? 7 : 0)), next, 0.22, step * 3.8);
+          if (s === 0) for (const iv of [12, 15, 19, 22]) tone('sine', hz(root + iv), next, 0.035, step * 15);
+          if (s === 6 || s === 14) tone('sine', hz(root + 24 + (bar % 2 ? 3 : 7)), next, 0.05, step * 5);
+          next += step; n++; continue;
+        }
         if (s % 4 === 0) tone('sine', 150, next, 0.9, 0.25, 40);
         if (s % 4 === 2) { const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); src.buffer = this.noise; f.type = 'highpass'; f.frequency.value = 7000; env(g, next, 0.25, 0.05); src.connect(f); f.connect(g); g.connect(out); src.start(next); src.stop(next + 0.06); }
         if (s % 2 === 0) tone('sawtooth', hz(root + (s === 6 || s === 14 ? 12 : 0)), next, 0.12, step * 1.6);
